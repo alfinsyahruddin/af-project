@@ -1,19 +1,20 @@
 ---
 name: af-project
-description: Apply af-project conventions when creating or evolving Alfin's personal software projects. Trigger when asked to follow this project guideline, scaffold a new repository, implement Rust/Actix APIs or SvelteKit frontends, review architecture, conduct code reviews with HTML reports, or enforce full-stack project standards.
+description: Apply af-project conventions when creating or evolving Alfin's personal software projects. Trigger when asked to follow this project guideline, scaffold a new repository, implement Rust/Actix APIs, SvelteKit frontends, or Apple-native macOS applications (SwiftUI/SwiftData), review architecture, conduct code reviews with HTML reports, or enforce full-stack project standards.
 license: Viewing-Only
 metadata:
   author: Alfin Syahruddin
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # af-project
 
-Reusable architecture, workflow, and code guidelines for Alfin's personal projects across backend, web, and native desktop platforms.
+Reusable architecture, workflow, and code guidelines for Alfin's personal projects across backend, web, cross-platform desktop, and Apple-native macOS platforms.
 
 > [!NOTE]
 > - **Backend & Web**: Rust/Actix API and SvelteKit CSR Single-Page Application represent the reference stack when building web services.
-> - **Native Desktop**: Rust with GPUI (via GPUI Kit) in an acyclic 4-crate workspace (`core`, `app`, `storage`, `desktop`) represents the reference standard for native desktop applications.
+> - **Native Desktop (Cross-Platform)**: Rust with GPUI (via GPUI Kit) in an acyclic 4-crate workspace (`core`, `app`, `storage`, `desktop`) represents the reference standard for cross-platform desktop applications.
+> - **Apple-Native macOS**: 100% Apple-native SwiftUI, SwiftData, Charts, and native frameworks for macOS 14+ with strict Swift 6 mode, multi-profile isolation, and Services-based networking (`HttpClientProtocol` + `URLSessionHttpClient`).
 > - **Other platforms** (e.g. mobile, CLI tools, ML pipelines): Follow the shared rules (Setup, Documentation, Workflow) and the target platform's idiomatic design patterns.
 
 ---
@@ -24,18 +25,26 @@ When creating or modifying code under this guideline, agents and contributors mu
 
 1. **Strict Layer Segregation**:
    - *Backend*: Routes only extract HTTP inputs and invoke services. Repositories only execute parameterized SQL. Services orchestrate business rules and external I/O. All domain DTOs strictly reside in `entities/`.
-   - *Desktop*: Strict acyclic 4-crate workspace boundary (`desktop` -> `app` -> `core`, with `storage` implementing the `app` repository port). `core` never imports UI, storage, clocks, random generators, or filesystem APIs. `app` never imports GPUI or concrete OS storage. `storage` never calls back into views.
+   - *Cross-Platform Desktop*: Strict acyclic 4-crate workspace boundary (`desktop` -> `app` -> `core`, with `storage` implementing the `app` repository port). `core` never imports UI, storage, clocks, random generators, or filesystem APIs. `app` never imports GPUI or concrete OS storage. `storage` never calls back into views.
+   - *Apple-Native macOS*: Strict directory layout: `Entities/` for SwiftData `@Model` classes and ALL data/DTO structs, `Enums/` for ALL domain states, options, methods, and error enums, `Helpers/` for pure calculations and formatters, `Classes/HttpClient/` for reusable HTTP transport protocols and clients, `Components/` for reusable desktop widgets, `Pages/` for modular feature screens, and `Services/` for domain business services and API orchestrators.
 2. **Unified API Envelope**: Every HTTP endpoint returns `AppResponse<T>` (`Result<Json<BaseResponse<T>>, AppError>`) via `.json()` or `.json_data()`. Never return ad-hoc, raw JSON structures.
-3. **Zero Unwraps in Production**: Never use `.unwrap()` or `.expect()` in production Rust paths; propagate errors via `Result<T, AppError>` / `DomainError` / `StorageError` and `?`.
-4. **Single State Owner & UI Thread Responsiveness (Desktop)**: The application session controller is owned on the main UI executor. All mutations are ordered sequentially on the UI thread. Never perform filesystem or network I/O on the UI thread—disk persistence runs on a dedicated background worker with debouncing. Views read cached projections behind `Arc` slices.
-5. **No Floating-Point Financial Math**: Checked integer arithmetic only for prices, lots, money, and IDs. Floating-point numbers are strictly forbidden in domain accounting and are only permitted for layout coordinates and percentage display.
-6. **Pinned Toolchain & Explicit Dependencies**: Never modify pinned toolchains (`rust-toolchain.toml`) or dependencies (`Cargo.lock`, `package.json`) without authorization. Use `--locked` for all cargo builds. Desktop UI crates strictly pin `gpui-kit = "=0.8.0"`.
+3. **Zero Unwraps in Production**: Never use `.unwrap()` or `.expect()` in production Rust paths, and never use `!` force-unwrapping or `as!` force-casting in production Swift paths; propagate errors via typed throwing errors or `Result`.
+4. **Single State Owner & UI Thread Responsiveness**:
+   - *Desktop (GPUI)*: The application session controller is owned on the main UI executor. All mutations are ordered sequentially on the UI thread. Disk persistence runs on a dedicated background worker with debouncing.
+   - *macOS (SwiftUI)*: All UI-facing state, models, and view updates must be isolated to `@MainActor` to maintain 120Hz ProMotion fluidity. CPU-intensive operations and batch math run in detached background tasks or dedicated actors.
+5. **No Floating-Point Financial Drift**:
+   - *Rust*: Checked integer arithmetic only for prices, lots, money, and IDs. Floating-point numbers are strictly forbidden in domain accounting.
+   - *macOS*: `Double` precision is used for stock prices and broker fees, while quantities/lots use integer arithmetic. Always apply `.monospacedDigit()` and dedicated `FormatHelpers` for visual stability and currency formatting.
+6. **Pinned Toolchain & Explicit Dependencies**: Never modify pinned toolchains (`rust-toolchain.toml`) or dependencies (`Cargo.lock`, `package.json`) without authorization. Use `--locked` for all cargo builds. Desktop UI crates strictly pin `gpui-kit = "=0.8.0"`. Apple-native macOS projects strictly use 100% native Apple frameworks with zero third-party UI packages or webviews.
 7. **Svelte 5 Runes Only (Web)**: All frontend components must use modern Svelte 5 Runes (`$props`, `$state`, `$derived`, `$effect`). Never generate legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`).
 8. **Pure CSR Mode (Web)**: The web frontend is strictly a single-page application (`export const ssr = false;` in root `+layout.ts`). Never create server routes (`+page.server.ts` or `+server.ts`).
 9. **Zero-Egress E2E Tests (Web)**: Playwright browser tests run with only the frontend dev server. Every API request must be intercepted with mock fixtures; tests must fail fast on unmocked requests.
-10. **Natural Language Commits**: When a commit is authorized, write a descriptive message. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline commit messages with dashed bullet points are explicitly intended for multi-part changes. Message style does not authorize creating a commit.
-11. **Append-Only Migrations**: Never modify or reorder migrations that have already been applied. Always create a new sequential file under `backend/migrations/` (e.g. `YYYYMMDDHHMM_description.sql`).
-12. **No `@layer components` for Feature Styling**: Never use Tailwind `@layer components` or global `@apply` abstractions for feature- or page-specific styling. Colocate styles directly in Svelte components using utility classes or scoped `<style>` blocks.
+10. **Apple macOS Networking Invariant**: Foundational HTTP transport (`HttpClientProtocol` and `URLSessionHttpClient`) strictly resides in `Classes/HttpClient/`. Domain API workflows and background sync services reside in `Services/` (e.g. `OrderBookService`) and inject `HttpClientProtocol`. Never make direct network calls in views.
+11. **SwiftData Multi-Profile Isolation**: All SwiftData entities must be `final class` and partitioned by active `profileId: UUID`. Deleting a profile cascade-deletes all associated child records. Predicates must remain simple and field-oriented.
+12. **Strict Struct, Enum, & Classes Placement (macOS)**: Place ALL data models, DTOs, and request/response structs in `Entities/` (one type per file). Place ALL domain states, status types, HTTP methods, and error enums (e.g. `AppNetworkError`, `HttpMethod`) in `Enums/` (one type per file). Place core HTTP transport in `Classes/HttpClient/`. `Services/` contains only domain service classes and orchestrators. Write unit tests exclusively using Apple's modern Swift Testing framework (`import Testing`, `@Suite`, `@Test`).
+13. **Natural Language Commits**: When a commit is authorized, write a descriptive message. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline commit messages with dashed bullet points are explicitly intended for multi-part changes. Message style does not authorize creating a commit.
+14. **Append-Only Migrations**: Never modify or reorder migrations that have already been applied. Always create a new sequential file under `backend/migrations/` (e.g. `YYYYMMDDHHMM_description.sql`).
+15. **No `@layer components` for Feature Styling**: Never use Tailwind `@layer components` or global `@apply` abstractions for feature- or page-specific styling. Colocate styles directly in Svelte components using utility classes or scoped `<style>` blocks.
 
 ---
 
@@ -57,10 +66,14 @@ Find your current task and read only the relevant reference files:
 | **Building a new frontend page, component, or state module**  | [Frontend Code Patterns](references/frontend/code-patterns.md) → [Vertical Slice](references/frontend/feature.md)  |
 | **Modifying frontend setup, CSS tokens, or API client**       | [Frontend Foundations](references/frontend/foundations.md)                                                         |
 | **Implementing auth state, toasts, or theme toggling**        | [Frontend Optional Components](references/frontend/optional-components.md)                                         |
-| **Building or modifying a desktop view, model, or controller**| [Desktop Code Patterns](references/desktop/code-patterns.md) → [Vertical Slice](references/desktop/feature.md)     |
-| **Designing desktop UI, layouts, themes, or shortcuts**       | [Desktop UI Guide](references/desktop/ui.md)                                                                      |
-| **Setting up desktop workspace, crates, or persistence**      | [Desktop Foundations](references/desktop/foundations.md)                                                          |
-| **Packaging desktop app (macOS DMG, Windows EXE, Linux DEB)** | [Desktop Packaging](references/desktop/packaging.md)                                                              |
+| **Building or modifying a GPUI desktop view/model**          | [Desktop Code Patterns](references/desktop/code-patterns.md) → [Vertical Slice](references/desktop/feature.md)     |
+| **Designing GPUI desktop UI, layouts, themes, or shortcuts**  | [Desktop UI Guide](references/desktop/ui.md)                                                                      |
+| **Setting up GPUI desktop workspace or persistence**          | [Desktop Foundations](references/desktop/foundations.md)                                                          |
+| **Packaging GPUI desktop app (macOS DMG, Windows EXE, Linux)**| [Desktop Packaging](references/desktop/packaging.md)                                                              |
+| **Setting up Apple-native macOS project or SwiftData**        | [macOS Foundations](references/macos/foundations.md)                                                              |
+| **Building a macOS SwiftUI view, model, or helper**           | [macOS Code Patterns](references/macos/code-patterns.md) → [macOS Vertical Slice](references/macos/feature.md)     |
+| **Designing macOS UI, Liquid Glass, or Tables**              | [macOS UI/UX Guide](references/macos/ui-ux.md)                                                                     |
+| **Implementing macOS API clients, network services, or sync** | [macOS Networking & Services](references/macos/services.md)                                                      |
 | **Conducting a code review or generating an HTML review report** | [Code Review](references/code-review.md)                                                                         |
 
 ---

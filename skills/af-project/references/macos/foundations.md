@@ -1,0 +1,180 @@
+# macOS Foundations (Apple-Native)
+
+This guide defines the foundational setup, toolchain requirements, Swift 6 concurrency invariants, and architecture for building 100% Apple-native macOS desktop applications using SwiftUI, SwiftData, Apple Charts, and native frameworks.
+
+---
+
+## 1. Core Architectural Principles
+
+macOS applications built under the `af-project` standard adhere strictly to Apple's Human Interface Guidelines (HIG) and native runtime contracts:
+
+```mermaid
+flowchart TD
+    UI["SwiftUI Layer (NavigationSplitView / Liquid Glass)"] --> Helpers["Helpers (FormatHelpers & Domain Calculators)"]
+    UI --> Services["Services (HttpClientProtocol & Domain Services)"]
+    UI --> Storage["SwiftData Storage (ModelContext / @Model)"]
+    UI --> Charts["Apple Charts (Data Visualization)"]
+    Services --> URLSession["URLSessionHttpClient (Async/Await Network Engine)"]
+    Storage --> LocalDB[("Local SwiftData Database")]
+```
+
+### Inviolable Invariants
+
+1. **100% Apple-Native Desktop Stack**:
+   - Exclusively utilize SwiftUI, SwiftData, Apple Charts, and native Apple frameworks (e.g. PDFKit, AppKit bridges only when required).
+   - Zero third-party UI component libraries, zero embedded webviews, and zero foreign cross-platform bridge runtimes.
+2. **Actor Isolation & 120Hz Fluidity**:
+   - All UI-facing state, models, and view updates must be isolated to `@MainActor` to maintain smooth 120Hz ProMotion rendering.
+   - Heavy batch math, file parsing, and CPU-intensive operations run in detached background tasks (`Task.detached(priority: ...)`) or dedicated background actors.
+3. **Swift 6 & Strict Concurrency Correctness**:
+   - Strict Swift 6 mode (`swiftLanguageModes: [.v6]`).
+   - All models transferred across task or actor boundaries must conform to `Sendable`.
+   - Never use `@unchecked Sendable` merely to silence compiler warnings.
+4. **Local-First & Data Privacy**:
+   - All user data, configuration, and records remain strictly on the local machine unless explicit user-consented cloud sync is configured.
+   - Zero unauthorized telemetry, tracking, or unexpected external network egress.
+5. **Multi-Profile Data Isolation**:
+   - All SwiftData entities and queries must be partitioned by an active `profileId: UUID`.
+   - Deleting a profile must cascade-delete all associated child records.
+6. **Modern Apple Swift Testing Framework**:
+   - Use Apple's modern Swift Testing framework exclusively (`import Testing`, `@Suite`, `@Test`).
+   - Do not write new test suites using legacy `XCTest`.
+7. **One Type Per File**:
+   - Place each `struct`, `class`, or `enum` in its own dedicated Swift file within the appropriate feature or component directory.
+8. **Strict Struct, Enum, & Classes Placement**:
+   - ALL data structs, DTOs, and request/response models strictly reside in `Entities/` (one type per file).
+   - ALL enums (domain states, options, filter types, HTTP methods, and error enums) strictly reside in `Enums/` (one type per file).
+   - Core HTTP transport library (`HttpClientProtocol`, `URLSessionHttpClient`) strictly resides in `Classes/HttpClient/`.
+   - Domain-specific API services (e.g. `OrderBookService`) and background workers reside in `Services/`. Never embed inline structs or enums in service files.
+
+---
+
+## 2. Toolchain & Platform Requirements
+
+| Concern | Standard Requirement | Rationale |
+| :--- | :--- | :--- |
+| **Operating System** | macOS 14+ (Sonoma) / macOS 15+ (Sequoia) | Modern SwiftData, interactive Charts, and Liquid Glass materials |
+| **Language Mode** | Swift 6 (`.v6`) | Compile-time data-race safety and memory concurrency guarantees |
+| **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative 120Hz ProMotion rendering and native macOS window management |
+| **Data Persistence** | SwiftData (`@Model`) | Native schema management, lightweight SQLite engine, and `#Predicate` |
+| **Visualizations** | Apple Charts (`import Charts`) | Hardware-accelerated, theme-aware native vector charts |
+| **Networking** | `URLSession` + `HttpClientProtocol` | Async/await network stack with structured concurrency and protocol abstraction |
+| **Testing** | Swift Testing (`import Testing`) | Modern expressive macro-based tests (`@Suite`, `@Test`, `#expect`) |
+
+---
+
+## 3. Standard macOS Repository Structure
+
+```text
+<macos-project>/
+├── <AppName>.xcodeproj             # Primary Xcode project configured for macOS
+├── release.sh                      # Local release build & app packaging pipeline
+├── AGENTS.md                       # Contributor guide and inviolable rules
+├── README.md                       # Product overview, prerequisites, and build steps
+│
+├── <AppName>/                      # Main application target
+│   ├── <AppName>App.swift          # App entrypoint & SwiftData ModelContainer setup
+│   ├── ContentView.swift           # Root navigation (NavigationSplitView & sidebar)
+│   ├── Assets.xcassets/            # AppIcon, AccentColor, and semantic asset catalogs
+│   │
+│   ├── Entities/                   # SwiftData @Model schema definitions & ALL data/DTO structs
+│   │   ├── Profile.swift           # User profile (multi-account data isolation)
+│   │   ├── HttpRequest.swift       # Network request model struct
+│   │   ├── HttpResponse.swift      # Network response model struct
+│   │   └── <Entity>.swift          # Domain models & DTO structs (one type per file)
+│   │
+│   ├── Enums/                      # ALL domain, error, & UI enumerations (one type per file)
+│   │   ├── SidebarItem.swift       # Navigation destinations
+│   │   ├── HttpMethod.swift        # HTTP method enum
+│   │   ├── AppNetworkError.swift   # Network error enum
+│   │   └── <DomainEnum>.swift      # Domain state, actions, and filter types
+│   │
+│   ├── Helpers/                    # Pure domain calculation & formatting utilities
+│   │   ├── FormatHelpers.swift     # Currency & number formatting with .monospacedDigit()
+│   │   └── <Calculator>.swift      # Testable business logic & metric algorithms
+│   │
+│   ├── Classes/                    # Reusable foundational infrastructure & client engines
+│   │   ├── HttpClient/             # Core HTTP client transport library
+│   │   │   ├── HttpClientProtocol.swift # Core async/await HTTP abstraction with default request extension
+│   │   │   └── URLSessionHttpClient.swift # Production URLSession implementation
+│   │   └── Config/                 # Infrastructure configuration protocols
+│   │       └── ConfigProtocol.swift # Base URL configuration protocol
+│   │
+│   ├── Services/                   # Domain business services & API clients
+│   │   ├── OrderBookServiceProtocol.swift # Service contract protocol
+│   │   ├── OrderBookService.swift  # Domain service implementation consuming HttpClientProtocol
+│   │   └── <DomainService>.swift   # Domain services (e.g. ExampleService)
+│   │
+│   ├── Components/                 # Reusable desktop UI controls & widgets
+│   │   ├── StatusBadge.swift       # Inline status indicators & pills
+│   │   └── <CustomTable>.swift     # Multi-column sortable desktop data tables
+│   │
+│   └── Pages/                      # Feature views & modular screens
+│       └── <Feature>/
+│           ├── <Feature>View.swift # Main feature view
+│           ├── Components/         # Feature-specific subcomponents
+│           └── Helpers/            # Feature-specific aggregations & data models
+│
+└── <AppName>Tests/                 # Swift Testing suite
+    ├── <Domain>Tests.swift         # Unit tests using @Suite and @Test
+    └── HttpClientTests.swift       # Mock network client tests
+```
+
+---
+
+## 4. Verification Gates & Local Automation
+
+Choose verification commands matching modified files:
+
+### 1. Xcode Build Gate (macOS)
+Execute whenever modifying SwiftUI views, SwiftData schemas, or Xcode build settings:
+
+```sh
+xcodebuild \
+  -project <AppName>.xcodeproj \
+  -scheme <AppName> \
+  -configuration Debug \
+  -destination 'platform=macOS' \
+  build
+```
+
+### 2. Swift Testing Gate
+Execute whenever modifying domain calculation helpers, network services, or data models:
+
+```sh
+# For Swift Package Manager tests:
+swift test
+
+# For Xcode project test scheme:
+xcodebuild \
+  -project <AppName>.xcodeproj \
+  -scheme <AppName> \
+  -destination 'platform=macOS' \
+  test
+```
+
+### 3. Local Release Build Pipeline (`release.sh`)
+Production build script packaging the final `.app` bundle:
+
+```sh
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_NAME="<AppName>"
+SCHEME="<AppName>"
+CONFIGURATION="Release"
+DESTINATION="platform=macOS"
+BUILD_DIR=".build"
+
+echo "==> Building ${APP_NAME} in ${CONFIGURATION} configuration..."
+xcodebuild \
+  -project "${APP_NAME}.xcodeproj" \
+  -scheme "${SCHEME}" \
+  -configuration "${CONFIGURATION}" \
+  -destination "${DESTINATION}" \
+  -derivedDataPath "${BUILD_DIR}" \
+  build
+
+echo "==> App bundle successfully created at:"
+echo "${BUILD_DIR}/Build/Products/${CONFIGURATION}/${APP_NAME}.app"
+```

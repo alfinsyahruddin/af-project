@@ -54,7 +54,24 @@ These conventions define the standard defaults when building a native desktop ap
 
 ---
 
-## 4. Project Infrastructure Matrix
+## 4. Apple-Native macOS Stack Matrix
+
+These conventions define the standard defaults when building a 100% Apple-native macOS desktop application:
+
+| Concern | Standard Default | Criteria to Add | Rationale |
+| :--- | :--- | :--- | :--- |
+| **Language & Concurrency** | Swift 6 (`.v6` language mode) | Core systems language with strict data-race safety | Thread-safety guaranteed at compile time via `Sendable` and actors |
+| **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative UI for macOS 14+ (Sonoma) & 15+ (Sequoia) | Fluid 120Hz ProMotion animations, native window chrome, Liquid Glass |
+| **Data Persistence** | SwiftData (`@Model`) | Persistent relational storage on local SQLite | Lightweight declarative schemas, safe `#Predicate`, profile isolation |
+| **Data Visualizations** | Apple Charts (`import Charts`) | Realized P&L curves, bar charts, distribution grids | Hardware-accelerated native vector rendering with hover scrubbing |
+| **Network Client** | `HttpClientProtocol` + `URLSessionHttpClient` | External HTTP APIs and remote data synchronization | Clean async/await abstraction located strictly in `Services/` |
+| **Domain Precision** | Double prices/fees + integer lots | Financial calculations and trading metrics | Accurate weighted averages with `.monospacedDigit()` and `FormatHelpers` |
+| **Unit & System Testing** | Apple Swift Testing (`import Testing`) | Unit, logic, and service mock testing (`@Suite`, `@Test`) | Modern macro-based test runner replacing legacy XCTest |
+| **Packaging & Release** | `xcodebuild` + `release.sh` | Builds Release `.app` and packages for local deployment | Automated, predictable local packaging without Xcode GUI overhead |
+
+---
+
+## 5. Project Infrastructure Matrix
 
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
@@ -64,7 +81,7 @@ These conventions define the standard defaults when building a native desktop ap
 
 ---
 
-## 5. Architectural Guardrails: What NOT to Use
+## 6. Architectural Guardrails: What NOT to Use
 
 > [!CAUTION]
 > Avoid introducing the following patterns or libraries:
@@ -75,5 +92,7 @@ These conventions define the standard defaults when building a native desktop ap
 > - **Do NOT use Tailwind `@layer components` for feature or page styling**: Colocate styles directly in Svelte components with utility classes or scoped `<style>` blocks. Keep global `src/app.css` strictly for design tokens, CSS variables, and base resets.
 > - **Do NOT mix GPUI forks or unpin GPUI Kit**: Always use `gpui_kit` re-exports (`gpui-kit = "=0.8.0"`). Do not track upstream Zed `main` independently or mix GPUI dependencies.
 > - **Do NOT perform disk or network I/O on the UI thread**: Desktop UI event handlers and render functions must never perform blocking filesystem or network operations. Always offload persistence to a background worker.
-> - **Do NOT use floating-point numbers for business or financial calculations**: Use checked integer units (e.g. cents, basis points, lots) with `u128` intermediates for calculations. Float is only allowed for layout coordinates and display percentages.
+> - **Do NOT use third-party UI packages or webviews in macOS**: Apple-native macOS apps must strictly use 100% native Apple frameworks (SwiftUI, SwiftData, Charts).
+> - **Do NOT make direct network calls in macOS views**: All HTTP calls must reside in `Services/` conforming to `HttpClientProtocol` and implemented via `URLSessionHttpClient`.
+> - **Do NOT write new tests with XCTest**: Use Apple's modern Swift Testing framework (`@Suite`, `@Test`).
 > - **Do NOT violate 4-crate boundaries**: `core` must never import UI, storage, clocks, or filesystem. `app` must never import GPUI or concrete OS storage. `storage` must never call back into UI views.

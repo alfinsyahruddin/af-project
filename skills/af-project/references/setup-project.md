@@ -126,3 +126,57 @@ Choose checks for the platform and components scaffolded. For this standard back
    cd frontend && bun run check && bun run lint && bun run test:unit && bun run format:check
    ```
 4. Review the changed files and working tree. An initial commit is optional and requires the user's authorization; the commit message examples in [Workflow & Verification](workflow.md) specify style, not permission to commit.
+
+---
+
+## 3. Apple-Native macOS Bootstrap Sequence
+
+When scaffolding a 100% Apple-native macOS desktop application using SwiftUI, SwiftData, and Charts:
+
+```text
+Phase 1: Xcode & Root ──► Phase 2: Directory Architecture ──► Phase 3: Services & Primitives
+                                                                     │
+Phase 5: Baseline Verification ◄── Phase 4: SwiftData Models & App ◄─┘
+```
+
+### Phase 1: Project Root & Manifests
+1. Initialize the git repository and Xcode project targeting macOS 14+ (Sonoma) or macOS 15+ (Sequoia).
+2. Configure `.gitignore` for macOS/Xcode (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
+3. Create `README.md` and `AGENTS.md` detailing Apple-native invariants and natural language commit style.
+
+### Phase 2: Directory Architecture
+Establish the standard layer segregation under `<AppName>/`:
+```sh
+mkdir -p <AppName>/{Entities,Enums,Helpers,Classes/{HttpClient,Config},Services,Components,Pages}
+mkdir -p <AppName>Tests
+```
+
+### Phase 3: Primitives & Formatting Setup
+1. Copy core HTTP client primitives from [`templates/macos/Classes/HttpClient/`](../templates/macos/Classes/HttpClient/) into `<AppName>/Classes/HttpClient/`:
+   - `HttpClientProtocol.swift`
+   - `URLSessionHttpClient.swift`
+2. Copy configuration protocol from [`templates/macos/Classes/Config/`](../templates/macos/Classes/Config/) into `<AppName>/Classes/Config/`:
+   - `ConfigProtocol.swift`
+3. Copy network model entities from [`templates/macos/Entities/`](../templates/macos/Entities/) into `<AppName>/Entities/`:
+   - `FormData.swift`
+   - `BaseResponse.swift`
+4. Copy network and domain enums from [`templates/macos/Enums/`](../templates/macos/Enums/) into `<AppName>/Enums/`:
+   - `HttpMethod.swift`
+   - `AppNetworkError.swift`
+5. Copy formatting utilities from [`templates/macos/Helpers/FormatHelpers.swift`](../templates/macos/Helpers/FormatHelpers.swift) into `<AppName>/Helpers/FormatHelpers.swift`.
+
+### Phase 4: SwiftData Schema & App Entrypoint
+1. Define SwiftData `@Model final class` models in `<AppName>/Entities/` ensuring each entity includes `profileId: UUID`.
+2. Configure `<AppName>App.swift` with `.modelContainer(for: [...])`.
+3. Build root desktop navigation in `ContentView.swift` using `NavigationSplitView`.
+
+### Phase 5: Baseline Verification
+Verify that the clean project builds and tests pass:
+```sh
+xcodebuild \
+  -project <AppName>.xcodeproj \
+  -scheme <AppName> \
+  -configuration Debug \
+  -destination 'platform=macOS' \
+  build
+```

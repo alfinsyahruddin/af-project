@@ -44,7 +44,7 @@ bun run format:check
 bun run test:e2e
 ```
 
-### Desktop Quality Gates
+### Desktop Quality Gates (Cross-Platform GPUI)
 Execute from the desktop workspace repository root:
 
 ```sh
@@ -73,6 +73,31 @@ When modifying specific areas of a desktop application, run focused checks first
   ```sh
   cargo test --locked -p <app>-storage
   ```
+
+---
+
+### macOS Quality Gates (Apple-Native)
+Execute from the macOS project repository root:
+
+```sh
+# 1. Desktop App Build Gate (validates SwiftUI views, SwiftData schemas, and build settings)
+xcodebuild \
+  -project <AppName>.xcodeproj \
+  -scheme <AppName> \
+  -configuration Debug \
+  -destination 'platform=macOS' \
+  build
+
+# 2. Swift Testing Suite (runs @Suite & @Test for domain helpers, formatters, and services)
+swift test
+
+# 3. Full Xcode Project Test Run (if project uses Xcode test bundle scheme)
+xcodebuild \
+  -project <AppName>.xcodeproj \
+  -scheme <AppName> \
+  -destination 'platform=macOS' \
+  test
+```
 - **Loop 4: GPUI In-Process Interaction Verification**
   ```sh
   cargo test --locked -p <app>-desktop
