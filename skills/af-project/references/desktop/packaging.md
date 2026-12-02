@@ -77,6 +77,17 @@ hdiutil create -volname "$APP_NAME" \
 
 ---
 
+### Local Scripts (`run.sh`, `test.sh`, `release.sh`)
+Copy from [`templates/desktop/`](../../templates/desktop/) into the workspace root and replace `<app>` / `<AppName>`.
+
+| Script | Does |
+| :--- | :--- |
+| `./run.sh` | Runs `<app>-desktop` in debug mode |
+| `./test.sh` | Format check, Clippy, and workspace tests |
+| `./release.sh [target]` | macOS only: builds the `.app` with `packaging/macos/archive.sh` and moves it to `/Users/Shared/data/af-project/`, replacing the previous build of the same app |
+
+---
+
 ## 3. Windows Packaging Pipeline
 
 Windows applications require embedded icons, version metadata in the executable PE header, and a professional Inno Setup installer.

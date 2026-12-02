@@ -125,7 +125,10 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 │   ├── macos/                 # Info.plist, entitlements, archive.sh, package.sh (DMG)
 │   ├── windows/               # installer.iss (Inno Setup), app.rc, package.ps1
 │   └── linux/                 # app.desktop, Debian control file, package.sh (.deb)
-└── docs/                      # Architectural specs, UI guide, verification procedures
+├── docs/                      # Architectural specs, UI guide, verification procedures
+├── run.sh                     # Run the app in debug mode
+├── test.sh                    # Format check, Clippy, and workspace tests
+└── release.sh                 # macOS: build .app into /Users/Shared/data/af-project
 ```
 
 ---
@@ -137,7 +140,9 @@ The standard repository layout for a 100% Apple-native macOS application (SwiftU
 ```text
 <macos-project>/
 ├── <AppName>.xcodeproj        # Xcode project configured for macOS 14+
-├── release.sh                 # Local release build & app packaging pipeline
+├── run.sh                     # Build Debug and launch
+├── test.sh                    # Run the test suite
+├── release.sh                 # Build Release .app into /Users/Shared/data/af-project
 ├── AGENTS.md                  # Contributor entrypoint and critical invariants
 ├── README.md                  # Product overview, prerequisites, and build steps
 │

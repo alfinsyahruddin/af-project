@@ -164,6 +164,7 @@ mkdir -p <AppName>Tests
    - `HttpMethod.swift`
    - `AppNetworkError.swift`
 5. Copy formatting utilities from [`templates/macos/Helpers/FormatHelpers.swift`](../templates/macos/Helpers/FormatHelpers.swift) into `<AppName>/Helpers/FormatHelpers.swift`.
+6. Copy `run.sh`, `test.sh`, and `release.sh` from [`templates/macos/`](../templates/macos/) into the project root, replace `<AppName>`, and keep them executable (`chmod +x *.sh`).
 
 ### Phase 4: SwiftData Schema & App Entrypoint
 1. Define SwiftData `@Model final class` models in `<AppName>/Entities/` ensuring each entity includes `profileId: UUID`.

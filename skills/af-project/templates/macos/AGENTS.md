@@ -44,7 +44,8 @@ Choose checks based on the files and behavior changed. Run focused checks for th
    ```sh
    swift test
    ```
-3. **Git Review**:
+3. **Local Scripts**: `./run.sh` launches the app, `./test.sh` runs the tests, and `./release.sh` moves the Release `.app` to `/Users/Shared/data/af-project/`.
+4. **Git Review**:
    Check `git status --short` and inspect `git diff`. Ensure intended changes are reviewable and unrelated user modifications are preserved.
 
 Report the commands run and their results, and distinguish failures caused by the change from unrelated or baseline failures. An uncommitted working tree is a valid handoff when the changes are reviewable and unrelated user changes are preserved. Commit message style does not authorize creating a commit; commit only when the user has authorized it.

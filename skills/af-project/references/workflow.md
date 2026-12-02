@@ -45,7 +45,7 @@ bun run test:e2e
 ```
 
 ### Desktop Quality Gates (Cross-Platform GPUI)
-Execute from the desktop workspace repository root:
+Execute from the desktop workspace repository root (`./test.sh` runs all three):
 
 ```sh
 # 1. Format check
@@ -77,7 +77,7 @@ When modifying specific areas of a desktop application, run focused checks first
 ---
 
 ### macOS Quality Gates (Apple-Native)
-Execute from the macOS project repository root:
+Execute from the macOS project repository root (`./test.sh` runs the test suite, `./run.sh` launches the app):
 
 ```sh
 # 1. Desktop App Build Gate (validates SwiftUI views, SwiftData schemas, and build settings)

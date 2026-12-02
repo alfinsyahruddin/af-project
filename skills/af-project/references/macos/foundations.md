@@ -68,7 +68,9 @@ flowchart TD
 ```text
 <macos-project>/
 ├── <AppName>.xcodeproj             # Primary Xcode project configured for macOS
-├── release.sh                      # Local release build & app packaging pipeline
+├── run.sh                          # Build Debug and launch
+├── test.sh                         # Run the test suite
+├── release.sh                      # Build Release .app into /Users/Shared/data/af-project
 ├── AGENTS.md                       # Contributor guide and inviolable rules
 ├── README.md                       # Product overview, prerequisites, and build steps
 │
@@ -153,28 +155,11 @@ xcodebuild \
   test
 ```
 
-### 3. Local Release Build Pipeline (`release.sh`)
-Production build script packaging the final `.app` bundle:
+### 3. Local Scripts (`run.sh`, `test.sh`, `release.sh`)
+Copy from [`templates/macos/`](../../templates/macos/) into the project root and replace `<AppName>`. The project name, scheme, and app name must match.
 
-```sh
-#!/usr/bin/env bash
-set -euo pipefail
-
-APP_NAME="<AppName>"
-SCHEME="<AppName>"
-CONFIGURATION="Release"
-DESTINATION="platform=macOS"
-BUILD_DIR=".build"
-
-echo "==> Building ${APP_NAME} in ${CONFIGURATION} configuration..."
-xcodebuild \
-  -project "${APP_NAME}.xcodeproj" \
-  -scheme "${SCHEME}" \
-  -configuration "${CONFIGURATION}" \
-  -destination "${DESTINATION}" \
-  -derivedDataPath "${BUILD_DIR}" \
-  build
-
-echo "==> App bundle successfully created at:"
-echo "${BUILD_DIR}/Build/Products/${CONFIGURATION}/${APP_NAME}.app"
-```
+| Script | Does |
+| :--- | :--- |
+| `./run.sh` | Builds Debug and launches the app with logs in the terminal |
+| `./test.sh` | Runs the Swift Testing suite through `xcodebuild test` |
+| `./release.sh` | Builds the Release `.app` and moves it to `/Users/Shared/data/af-project/`, replacing the previous build of the same app |
