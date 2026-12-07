@@ -164,22 +164,21 @@ A reusable desktop data table leveraging SwiftUI `Table`, `.monospacedDigit()`, 
 ```swift
 import SwiftUI
 
-public struct TradesTableView: View {
-    public let trades: [TradeEntry]
-    public let onSelect: (TradeEntry) -> Void
+// App-target views stay internal: `TradeEntry` is an internal @Model, and a public
+// view exposing it does not compile.
+struct TradesTableView: View {
+    let trades: [TradeEntry]
+    let onSelect: (TradeEntry) -> Void
 
     @State private var sortOrder = [KeyPathComparator(\TradeEntry.date, order: .reverse)]
+    // Sorted once per input change, never inside `body` (keeps rendering O(1) per frame).
+    @State private var sortedTrades: [TradeEntry] = []
 
-    public init(trades: [TradeEntry], onSelect: @escaping (TradeEntry) -> Void) {
-        self.trades = trades
-        self.onSelect = onSelect
-    }
-
-    public var body: some View {
-        Table(trades.sorted(using: sortOrder), sortOrder: $sortOrder) {
+    var body: some View {
+        Table(sortedTrades, sortOrder: $sortOrder) {
             TableColumn("Date", value: \.date) { trade in
                 Text(trade.date, style: .date)
-                    .foregroundColor(.secondary)
+                    .foregroundStyle(.secondary)
             }
             .width(min: 80, ideal: 100)
 
@@ -212,6 +211,9 @@ public struct TradesTableView: View {
             RoundedRectangle(cornerRadius: 16)
                 .stroke(Color.white.opacity(0.12), lineWidth: 1)
         )
+        .onAppear { sortedTrades = trades.sorted(using: sortOrder) }
+        .onChange(of: sortOrder) { _, newOrder in sortedTrades = trades.sorted(using: newOrder) }
+        .onChange(of: trades) { _, newTrades in sortedTrades = newTrades.sorted(using: sortOrder) }
     }
 }
 ```
@@ -226,20 +228,20 @@ The top-level screen coordinating SwiftData queries, popovers, and empty states:
 import SwiftUI
 import SwiftData
 
-public struct HomeView: View {
+struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     let profileId: UUID
 
     @Query private var trades: [TradeEntry]
     @State private var showingAddPopover = false
 
-    public init(profileId: UUID) {
+    init(profileId: UUID) {
         self.profileId = profileId
         let filter = #Predicate<TradeEntry> { $0.profileId == profileId }
         _trades = Query(filter: filter, sort: \.date, order: .reverse)
     }
 
-    public var body: some View {
+    var body: some View {
         VStack(spacing: 16) {
             // Header bar
             HStack {
@@ -252,7 +254,7 @@ public struct HomeView: View {
                 } label: {
                     Label("New Trade", systemImage: "plus")
                 }
-                .buttonStyle(.glass(.regular))
+                .buttonStyle(.glass) // Liquid Glass: macOS 26 deployment target
                 .popover(isPresented: $showingAddPopover) {
                     TradeEntryFormPopover(profileId: profileId)
                         .padding()

@@ -11,7 +11,7 @@
 **One clear sentence explaining what this project does and the problem it solves.**
 
 <p align="center">
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.80+-orange?logo=rust" alt="Rust"/></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.100+-orange?logo=rust" alt="Rust"/></a>
     <a href="https://svelte.dev/"><img src="https://img.shields.io/badge/Svelte-5_Runes-FF3E00?logo=svelte" alt="Svelte 5"/></a>
 </p>
 

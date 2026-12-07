@@ -116,16 +116,11 @@ Every primary desktop workflow must be executable without touching the mouse:
 
 ### Implementing Declarative Keybindings
 ```rust
-use gpui::{actions, KeyBinding, AppContext};
+use gpui_kit::{App, KeyBinding, actions};
 
-actions!(workspace, [
-    SubmitForm,
-    CancelAction,
-    FocusInput,
-    ToggleTheme,
-]);
+actions!(workspace, [SubmitForm, CancelAction, FocusInput, ToggleTheme]);
 
-pub fn bind_workspace_keys(cx: &mut AppContext) {
+pub fn bind_workspace_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("enter", SubmitForm, Some("OrderForm")),
         KeyBinding::new("cmd-enter", SubmitForm, None),

@@ -4,7 +4,7 @@ description: Apply af-project conventions when creating or evolving Alfin's pers
 license: Viewing-Only
 metadata:
   author: Alfin Syahruddin
-  version: "1.1.0"
+  version: "1.0.0"
 ---
 
 # af-project
@@ -14,7 +14,7 @@ Reusable architecture, workflow, and code guidelines for Alfin's personal projec
 > [!NOTE]
 > - **Backend & Web**: Rust/Actix API and SvelteKit CSR Single-Page Application represent the reference stack when building web services.
 > - **Native Desktop (Cross-Platform)**: Rust with GPUI (via GPUI Kit) in an acyclic 4-crate workspace (`core`, `app`, `storage`, `desktop`) represents the reference standard for cross-platform desktop applications.
-> - **Apple-Native macOS**: 100% Apple-native SwiftUI, SwiftData, Charts, and native frameworks for macOS 14+ with strict Swift 6 mode, multi-profile isolation, and Services-based networking (`HttpClientProtocol` + `URLSessionHttpClient`).
+> - **Apple-Native macOS**: 100% Apple-native SwiftUI, SwiftData, Charts, and native frameworks for macOS 26+ (Tahoe) with strict Swift 6 mode, multi-profile isolation, and Services-based networking (`HttpClientProtocol` + `URLSessionHttpClient`).
 > - **Other platforms** (e.g. mobile, CLI tools, ML pipelines): Follow the shared rules (Setup, Documentation, Workflow) and the target platform's idiomatic design patterns.
 
 ---
@@ -35,13 +35,13 @@ When creating or modifying code under this guideline, agents and contributors mu
 5. **No Floating-Point Financial Drift**:
    - *Rust*: Checked integer arithmetic only for prices, lots, money, and IDs. Floating-point numbers are strictly forbidden in domain accounting.
    - *macOS*: `Double` precision is used for stock prices and broker fees, while quantities/lots use integer arithmetic. Always apply `.monospacedDigit()` and dedicated `FormatHelpers` for visual stability and currency formatting.
-6. **Pinned Toolchain & Explicit Dependencies**: Never modify pinned toolchains (`rust-toolchain.toml`) or dependencies (`Cargo.lock`, `package.json`) without authorization. Use `--locked` for all cargo builds. Desktop UI crates strictly pin `gpui-kit = "=0.8.0"`. Apple-native macOS projects strictly use 100% native Apple frameworks with zero third-party UI packages or webviews.
+6. **Latest Stable Dependencies, Locked Builds**: When scaffolding a project or adding a dependency, look up and use the newest **stable** release from the registry (crates.io, npm, Docker Hub); never rely on remembered versions and never use pre-releases. Exact pins exist only for the Rust toolchain (`rust-toolchain.toml`) and `gpui-kit` (currently `=0.12.0`), which are upgraded together with `Cargo.lock` as one change. In an existing project, never change dependencies or lockfiles (`Cargo.lock`, `bun.lock`) without authorization, and build with `--locked` / `--frozen-lockfile`. Apple-native macOS projects target macOS 26 at minimum and use 100% native Apple frameworks with zero third-party UI packages or webviews.
 7. **Svelte 5 Runes Only (Web)**: All frontend components must use modern Svelte 5 Runes (`$props`, `$state`, `$derived`, `$effect`). Never generate legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`).
 8. **Pure CSR Mode (Web)**: The web frontend is strictly a single-page application (`export const ssr = false;` in root `+layout.ts`). Never create server routes (`+page.server.ts` or `+server.ts`).
-9. **Zero-Egress E2E Tests (Web)**: Playwright browser tests run with only the frontend dev server. Every API request must be intercepted with mock fixtures; tests must fail fast on unmocked requests.
+9. **Zero-Egress E2E Tests (Web)**: Playwright browser tests run with only the frontend dev server. Every request is routed: API calls are served by mock fixtures, third-party requests (fonts, CDNs, icon APIs) are blocked, and tests fail on any unmocked or third-party request.
 10. **Apple macOS Networking Invariant**: Foundational HTTP transport (`HttpClientProtocol` and `URLSessionHttpClient`) strictly resides in `Classes/HttpClient/`. Domain API workflows and background sync services reside in `Services/` (e.g. `OrderBookService`) and inject `HttpClientProtocol`. Never make direct network calls in views.
 11. **SwiftData Multi-Profile Isolation**: All SwiftData entities must be `final class` and partitioned by active `profileId: UUID`. Deleting a profile cascade-deletes all associated child records. Predicates must remain simple and field-oriented.
-12. **Strict Struct, Enum, & Classes Placement (macOS)**: Place ALL data models, DTOs, and request/response structs in `Entities/` (one type per file). Place ALL domain states, status types, HTTP methods, and error enums (e.g. `AppNetworkError`, `HttpMethod`) in `Enums/` (one type per file). Place core HTTP transport in `Classes/HttpClient/`. `Services/` contains only domain service classes and orchestrators. Write unit tests exclusively using Apple's modern Swift Testing framework (`import Testing`, `@Suite`, `@Test`).
+12. **Strict Struct, Enum, & Classes Placement (macOS)**: Place ALL data models, DTOs, and request/response structs in `Entities/` (one type per file). Place ALL domain states, status types, HTTP methods, and error enums (e.g. `AppNetworkError`, `HttpMethod`) in `Enums/` (one type per file). In large projects, these folders may be split into feature subfolders (e.g. `Entities/Products/`, `Entities/Profile/`); see [Feature Subfolders](references/project-structure.md#feature-subfolders-for-large-projects). Place core HTTP transport in `Classes/HttpClient/`. `Services/` contains only domain service classes and orchestrators. Write unit tests exclusively using Apple's modern Swift Testing framework (`import Testing`, `@Suite`, `@Test`).
 13. **Natural Language Commits**: When a commit is authorized, write a descriptive message. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline commit messages with dashed bullet points are explicitly intended for multi-part changes. Message style does not authorize creating a commit.
 14. **Append-Only Migrations**: Never modify or reorder migrations that have already been applied. Always create a new sequential file under `backend/migrations/` (e.g. `YYYYMMDDHHMM_description.sql`).
 15. **No `@layer components` for Feature Styling**: Never use Tailwind `@layer components` or global `@apply` abstractions for feature- or page-specific styling. Colocate styles directly in Svelte components using utility classes or scoped `<style>` blocks.

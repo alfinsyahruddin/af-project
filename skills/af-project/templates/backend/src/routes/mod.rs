@@ -1,10 +1,9 @@
-use actix_web::{get, web, HttpResponse};
 use crate::entities::app_response::AppResponse;
 use crate::entities::base_response::{BaseResponse, JsonFromStringTrait};
+use actix_web::{HttpResponse, get, web};
 
 pub fn configure(cfg: &mut web::ServiceConfig) {
-    cfg.service(index)
-       .service(health);
+    cfg.service(index).service(health);
 }
 
 #[get("/")]

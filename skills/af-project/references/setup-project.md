@@ -68,9 +68,10 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
 ### Phase 3: Frontend Scaffolding
 1. Scaffold `frontend/` as a SvelteKit single-page app with Bun:
    ```sh
-   bunx sv create frontend
-   # Select: minimal app, TypeScript, Prettier, ESLint, Vitest, Playwright, Bun
+   bunx sv@latest create frontend --template minimal --types ts \
+     --add prettier eslint vitest="usages:unit" playwright="demo:no" --install bun
    ```
+   Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`).
 2. Configure pure Client-Side Single-Page Application (CSR) mode:
    - In `frontend/src/routes/+layout.ts`:
      ```ts
@@ -85,10 +86,10 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
 3. Install Tailwind CSS v4 and iconography:
    ```sh
    bun add --cwd frontend -d @tailwindcss/vite tailwindcss
-   bun add --cwd frontend @iconify/svelte
+   bun add --cwd frontend -d unplugin-icons @iconify-json/lucide
    ```
    Add `@import 'tailwindcss';` and `@custom-variant dark (&:where(.dark, .dark *));` to `src/app.css`.
-4. Declare `#lib/*` subpath imports in `package.json` and extend `$app/tsconfig` in `tsconfig.json` as shown in [Frontend Foundations](frontend/foundations.md#4-sveltekit-3-build--adapter-configuration).
+4. Declare `#lib/*` subpath imports in `package.json` and extend `$app/tsconfig` in `tsconfig.json` as shown in [Frontend Foundations](frontend/foundations.md#build-and-test-configuration).
 5. Set up foundation primitives from [Frontend Foundations](frontend/foundations.md) (ready-to-copy starter files available in [`templates/frontend/`](../templates/frontend/)).
 
 ### Phase 4: Environment & Infrastructure Configuration
@@ -140,7 +141,7 @@ Phase 5: Baseline Verification ◄── Phase 4: SwiftData Models & App ◄─�
 ```
 
 ### Phase 1: Project Root & Manifests
-1. Initialize the git repository and Xcode project targeting macOS 14+ (Sonoma) or macOS 15+ (Sequoia).
+1. Initialize the git repository and Xcode project with a minimum deployment target of macOS 26 (Tahoe) (`MACOSX_DEPLOYMENT_TARGET = 26.0`).
 2. Configure `.gitignore` for macOS/Xcode (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
 3. Create `README.md` and `AGENTS.md` detailing Apple-native invariants and natural language commit style.
 

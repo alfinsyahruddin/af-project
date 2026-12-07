@@ -1,4 +1,4 @@
-use actix_web::web::{self, Data, ServiceConfig};
+use actix_web::web::{Data, ServiceConfig};
 use reqwest::Client;
 use sqlx::PgPool;
 

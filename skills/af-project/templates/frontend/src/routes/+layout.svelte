@@ -10,7 +10,7 @@
 	let { children }: Props = $props();
 </script>
 
-<div class="min-h-screen bg-(--bg) text-(--fg) font-sans antialiased">
+<div class="min-h-screen bg-(--bg) font-sans text-(--fg) antialiased">
 	{@render children()}
 	<ToastViewport />
 </div>

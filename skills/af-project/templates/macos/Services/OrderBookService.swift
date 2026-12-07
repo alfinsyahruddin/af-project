@@ -1,6 +1,6 @@
 import Foundation
 
-public class OrderBookService: OrderBookServiceProtocol {
+public final class OrderBookService: OrderBookServiceProtocol {
     private let httpClient: HttpClientProtocol
     private let config: ConfigProtocol
 
@@ -18,8 +18,14 @@ public class OrderBookService: OrderBookServiceProtocol {
     }
 
     public func requestOrderBook(code: String) async throws -> BaseResponse<OrderBookDetailData> {
-        try await httpClient.request(
-            config.baseURL + "/api/stocks/orderbook/\(code)",
+        // Percent-encode the path segment so `/`, `?` or `..` cannot change the target endpoint.
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove(charactersIn: "/")
+        guard let encodedCode = code.addingPercentEncoding(withAllowedCharacters: allowed) else {
+            throw AppNetworkError.invalidURL(code)
+        }
+        return try await httpClient.request(
+            config.baseURL + "/api/stocks/orderbook/\(encodedCode)",
             method: .get
         )
     }

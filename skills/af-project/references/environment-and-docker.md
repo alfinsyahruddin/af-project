@@ -51,20 +51,22 @@ See the authoritative [`vite.config.ts`](../templates/frontend/vite.config.ts). 
 
 ## 3. Docker Compose Orchestration (`docker-compose.yml`)
 
-The [`Compose template`](../templates/docker-compose.yml) defines the stateful services, health checks, and containerized application images. Its doubled dollar signs defer shell variable expansion until container startup.
+The [`Compose template`](../templates/docker-compose.yml) defines the stateful services (PostgreSQL 19, Redis 8), health checks, and containerized application images. Its doubled dollar signs defer shell variable expansion until container startup. Database and cache ports are published on `127.0.0.1` only, so they are never reachable from the network.
 
 ---
 
 ## 4. Multi-Stage Dockerfile Patterns
 
 ### Backend Dockerfile (`backend/Dockerfile`)
-The [`backend Dockerfile`](../templates/backend/Dockerfile) copies migrations before compiling so `sqlx::migrate!()` can embed them.
+The [`backend Dockerfile`](../templates/backend/Dockerfile) builds with `--locked` and `SQLX_OFFLINE=true`, so `sqlx::query!` macros compile against the committed `.sqlx/` cache instead of a live database (regenerate it with `cargo sqlx prepare` whenever a query or migration changes). Migrations are part of the build context so `sqlx::migrate!()` can embed them. The runtime image runs as an unprivileged user.
+
+Both `backend/` and `frontend/` ship a `.dockerignore` (from the templates) so host `target/`, `node_modules/`, `build/` and `.env` files never enter the build context.
 
 ### Frontend Dockerfile (`frontend/Dockerfile`)
 The [`frontend Dockerfile`](../templates/frontend/Dockerfile) builds static SPA assets with Bun and serves them from Nginx.
 
 ### Frontend Nginx Configuration (`frontend/nginx.conf`)
-The [`nginx.conf`](../templates/frontend/nginx.conf) provides the SPA fallback and immutable asset caching.
+The [`nginx.conf`](../templates/frontend/nginx.conf) provides the SPA fallback, caches content-hashed `/_app/immutable/` files for a year, and serves `index.html` with `Cache-Control: no-cache` so deploys are picked up immediately.
 
 ### SvelteKit 3 Static Adapter (`frontend/vite.config.ts`)
 

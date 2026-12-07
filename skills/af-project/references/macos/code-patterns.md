@@ -9,7 +9,7 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Pages/ & Components/ (SwiftUI Views on @MainActor)                     │
-│ ├─ Declarative layouts, NavigationSplitView, Liquid Glass cards        │
+│ ├─ Declarative layouts, NavigationSplitView, Liquid Glass (macOS 26)   │
 │ ├─ Interactive Tables, Apple Charts, context popovers & sheets         │
 │ └─ Zero business calculation formulas; triggers actions & reads state  │
 └──────────────────────────────────┬─────────────────────────────────────┘
@@ -108,14 +108,17 @@ final class TradeEntry {
 SwiftData predicates are translated into CoreData/SQLite SQL queries. Keep expressions simple:
 
 ```swift
-// ✅ CORRECT: Clean field-level equality and negation
+// ✅ CORRECT: capture values (including enum raw values) outside the macro;
+// never hardcode raw-value literals ("OPEN" vs "open" silently matches nothing)
 let targetProfileId = activeProfile.id
+let openRaw = TradeStatus.open.rawValue
 let openPredicate = #Predicate<TradeEntry> { trade in
-    trade.profileId == targetProfileId && trade.statusRaw == "open"
+    trade.profileId == targetProfileId && trade.statusRaw == openRaw
 }
 
 // ❌ INCORRECT: Causes SwiftData predicate compiler crash or runtime crash
 // trade.status == .open          (computed property)
+// trade.statusRaw == "open"      (hardcoded literal; TradeStatus.open.rawValue is "OPEN")
 // trade.stockCode.isEmpty == false (use !trade.stockCode.isEmpty)
 // trade.tags.contains(where: ...) (unsupported nested closure)
 ```

@@ -1,4 +1,4 @@
-use redis::{aio::ConnectionManager, AsyncCommands};
+use redis::{AsyncCommands, aio::ConnectionManager};
 use uuid::Uuid;
 
 use crate::{
@@ -20,6 +20,7 @@ impl SessionService {
         }
     }
 
+    /// Creates a session and registers it in the user's session set in one atomic round trip.
     pub async fn create_session(&self, user_id: Uuid) -> Result<Uuid, AppError> {
         let session_id = Uuid::new_v4();
         let mut connection = self.redis.clone();
@@ -27,11 +28,16 @@ impl SessionService {
         let session_key = format!("{SESSION_KEY_PREFIX}:{session_id}");
         let user_key = format!("{USER_SESSIONS_KEY_PREFIX}:{user_id}");
 
-        let _: () = connection
+        let _: () = redis::pipe()
+            .atomic()
             .set_ex(&session_key, user_id.to_string(), self.refresh_ttl_seconds)
+            .ignore()
+            .sadd(&user_key, session_id.to_string())
+            .ignore()
+            .expire(&user_key, ttl)
+            .ignore()
+            .query_async(&mut connection)
             .await?;
-        let _: usize = connection.sadd(&user_key, session_id.to_string()).await?;
-        let _: bool = connection.expire(&user_key, ttl).await?;
         Ok(session_id)
     }
 
@@ -50,24 +56,28 @@ impl SessionService {
         let mut connection = self.redis.clone();
         let session_key = format!("{SESSION_KEY_PREFIX}:{session_id}");
         let user_id: Option<String> = connection.get(&session_key).await?;
-        let _: usize = connection.del(&session_key).await?;
 
+        let mut pipeline = redis::pipe();
+        pipeline.atomic().del(&session_key).ignore();
         if let Some(user_id) = user_id {
             let user_key = format!("{USER_SESSIONS_KEY_PREFIX}:{user_id}");
-            let _: usize = connection.srem(user_key, session_id.to_string()).await?;
+            pipeline.srem(user_key, session_id.to_string()).ignore();
         }
+        let _: () = pipeline.query_async(&mut connection).await?;
         Ok(())
     }
 
+    /// Revokes every session of a user with a single multi-key DEL.
     pub async fn revoke_all_user_sessions(&self, user_id: Uuid) -> Result<(), AppError> {
         let mut connection = self.redis.clone();
         let user_key = format!("{USER_SESSIONS_KEY_PREFIX}:{user_id}");
         let session_ids: Vec<String> = connection.smembers(&user_key).await?;
-        for session_id in session_ids {
-            let session_key = format!("{SESSION_KEY_PREFIX}:{session_id}");
-            let _: usize = connection.del(session_key).await?;
-        }
-        let _: usize = connection.del(user_key).await?;
+        let mut keys: Vec<String> = session_ids
+            .iter()
+            .map(|session_id| format!("{SESSION_KEY_PREFIX}:{session_id}"))
+            .collect();
+        keys.push(user_key);
+        let _: usize = connection.del(keys).await?;
         Ok(())
     }
 }

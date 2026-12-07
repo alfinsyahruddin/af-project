@@ -3,7 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-	--font-family-sans: system-ui, -apple-system, sans-serif;
+	--font-sans: system-ui, -apple-system, sans-serif;
 	--color-accent: #30b4c9;
 	--color-accent-hover: #2a9fb2;
 }
@@ -20,6 +20,7 @@
 	--border-strong: #cbd5e1;
 	--accent: #30b4c9;
 	--danger: #ef4444;
+	--success: #22c55e;
 }
 
 :root.dark {
@@ -34,4 +35,5 @@
 	--border-strong: #475569;
 	--accent: #30b4c9;
 	--danger: #ef4444;
+	--success: #22c55e;
 }

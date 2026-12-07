@@ -42,7 +42,7 @@ flowchart TD
 7. **One Type Per File**:
    - Place each `struct`, `class`, or `enum` in its own dedicated Swift file within the appropriate feature or component directory.
 8. **Strict Struct, Enum, & Classes Placement**:
-   - ALL data structs, DTOs, and request/response models strictly reside in `Entities/` (one type per file).
+   - ALL data structs, DTOs, and request/response models strictly reside in `Entities/` (one type per file). Large projects may group them into feature subfolders (`Entities/Products/`, `Entities/Profile/`); the same applies to `Enums/`, `Services/` and `Pages/` (see [Feature Subfolders](../project-structure.md#feature-subfolders-for-large-projects)).
    - ALL enums (domain states, options, filter types, HTTP methods, and error enums) strictly reside in `Enums/` (one type per file).
    - Core HTTP transport library (`HttpClientProtocol`, `URLSessionHttpClient`) strictly resides in `Classes/HttpClient/`.
    - Domain-specific API services (e.g. `OrderBookService`) and background workers reside in `Services/`. Never embed inline structs or enums in service files.
@@ -53,7 +53,7 @@ flowchart TD
 
 | Concern | Standard Requirement | Rationale |
 | :--- | :--- | :--- |
-| **Operating System** | macOS 14+ (Sonoma) / macOS 15+ (Sequoia) | Modern SwiftData, interactive Charts, and Liquid Glass materials |
+| **Operating System** | macOS 26+ (Tahoe) minimum deployment target | Liquid Glass APIs without availability fallbacks, modern SwiftData and interactive Charts |
 | **Language Mode** | Swift 6 (`.v6`) | Compile-time data-race safety and memory concurrency guarantees |
 | **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative 120Hz ProMotion rendering and native macOS window management |
 | **Data Persistence** | SwiftData (`@Model`) | Native schema management, lightweight SQLite engine, and `#Predicate` |
@@ -81,8 +81,8 @@ flowchart TD
 │   │
 │   ├── Entities/                   # SwiftData @Model schema definitions & ALL data/DTO structs
 │   │   ├── Profile.swift           # User profile (multi-account data isolation)
-│   │   ├── HttpRequest.swift       # Network request model struct
-│   │   ├── HttpResponse.swift      # Network response model struct
+│   │   ├── BaseResponse.swift      # API envelope (mirrors the backend BaseResponse)
+│   │   ├── FormData.swift          # Multipart request body
 │   │   └── <Entity>.swift          # Domain models & DTO structs (one type per file)
 │   │
 │   ├── Enums/                      # ALL domain, error, & UI enumerations (one type per file)
@@ -144,10 +144,7 @@ xcodebuild \
 Execute whenever modifying domain calculation helpers, network services, or data models:
 
 ```sh
-# For Swift Package Manager tests:
-swift test
-
-# For Xcode project test scheme:
+# Xcode project test scheme (same as ./test.sh); `swift test` is only for SPM packages
 xcodebuild \
   -project <AppName>.xcodeproj \
   -scheme <AppName> \

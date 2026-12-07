@@ -2,20 +2,26 @@
 
 These conventions define the standard defaults when building a new Rust backend or SvelteKit web frontend under the `af-project` guideline.
 
+> [!IMPORTANT]
+> **Latest stable versions, looked up at scaffold time.** When creating a project or adding a dependency, query the registry (crates.io, npm, Docker Hub, Apple release notes) for the newest **stable** release; never rely on remembered versions and never use pre-releases (`-rc`, `-beta`, `-alpha`, `next`). The starter templates were verified against the versions they declare; bump them to the current latest when scaffolding. Lockfiles (`Cargo.lock`, `bun.lock`) plus `--locked` / `--frozen-lockfile` keep builds reproducible afterwards.
+>
+> Exact pins (`=x.y.z`) are reserved for two cases only: the Rust toolchain (`rust-toolchain.toml`) and `gpui-kit`, which must be upgraded together with `Cargo.lock` as one change.
+
 ---
 
 ## 1. Backend Stack Matrix
 
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
-| **API Runtime** | Rust, Tokio, Actix-web 4 | Core HTTP runtime for all backend services | High throughput, memory safety, strong concurrency |
-| **Relational Database** | PostgreSQL 16+, SQLx | When persistent, structured relational data is required | Pure SQL control, compile-time query verification |
+| **API Runtime** | Rust (2024 edition), Tokio, Actix-web 4 | Core HTTP runtime for all backend services | High throughput, memory safety, strong concurrency |
+| **Relational Database** | PostgreSQL 19, SQLx 0.9 (`runtime-tokio`, `tls-rustls`) | When persistent, structured relational data is required | Pure SQL control, compile-time query verification |
 | **Schema Migrations** | SQLx Migrations | Append-only SQL files embedded at compile time via `sqlx::migrate!()` | Zero-dependency deployment; binary runs migrations on startup |
-| **Shared State & Caching** | None initially | Redis 7+ for revocable user sessions, rate limiting, queues, or distributed cache | Sub-millisecond distributed in-memory key-value storage |
-| **Outbound HTTP** | Reqwest (rustls-tls, json) | When calling external APIs, encapsulated in dedicated client adapters | Async connection pooling and TLS support |
-| **Security & Auth** | Argon2id, JWT (jsonwebtoken) | For account registration, password hashing, and token authentication | Cryptographically secure against GPU/ASIC attacks |
-| **Validation** | Validator crate, typed errors | Input validation at service and DTO boundaries | Clean declarative struct field validation |
+| **Shared State & Caching** | None initially | Redis 8 (`redis` crate 1.x, `connection-manager`) for revocable user sessions, rate limiting, queues, or distributed cache | Sub-millisecond distributed in-memory key-value storage |
+| **Outbound HTTP** | Reqwest 0.13 (`rustls`, `json`), `error_for_status()` on every call | When calling external APIs, encapsulated in dedicated client adapters | Async connection pooling and TLS support |
+| **Security & Auth** | Argon2id (`argon2` 0.6), JWT (`jsonwebtoken` 12, `rust_crypto` backend) | For account registration, password hashing, and token authentication | Cryptographically secure against GPU/ASIC attacks |
+| **Validation** | `validator` crate (added with the first validated DTO), typed errors | Input validation at service and DTO boundaries | Clean declarative struct field validation |
 | **Environment Loading** | `dotenvy` crate | Loads `.env` during local host execution without error if file is missing in container | Predictable local developer workflow |
+| **Logging** | `log` + `env_logger` (`RUST_LOG`, default `info`), `middleware::Logger` | Every service | Structured, level-filtered logs; never `eprintln!` |
 | **Release Optimization** | `[profile.release]` (LTO fat, strip symbols, panic=abort) | Production binary compilation | Lean, high-speed release binary with minimal size |
 | **Code Quality** | Rustfmt, Clippy (`-D warnings`) | Static analysis and formatting enforced on every commit | Eliminates compiler warnings, enforces idiomatic Rust |
 
@@ -29,9 +35,9 @@ These conventions define the standard defaults when building a new Rust backend 
 | **Static SPA Adapter** | `@sveltejs/adapter-static` (`fallback: 'index.html'`) | Production SPA asset build served by Nginx Alpine | Emits pure static HTML/CSS/JS without Node.js server overhead |
 | **Package Manager** | Bun | Fast package management, script runner, and lockfile provider | Sub-second dependency installation and fast execution |
 | **CSS & Design Tokens** | Tailwind CSS v4 (`@tailwindcss/vite`) | Utility classes styled with CSS variables and custom `@theme` design tokens | Zero-runtime CSS with modern cascade layers |
-| **Iconography** | `@iconify/svelte` with Lucide IDs | Scalable vector icons using standard Lucide identifiers (e.g. `lucide:sun`) | Tree-shakeable, uniform icon set |
+| **Iconography** | `unplugin-icons` + `@iconify-json/lucide` | Lucide icons compiled to Svelte components at build time (`import IconSun from '~icons/lucide/sun'`) | Only used icons are bundled; zero runtime fetches (no third-party egress) |
 | **Charts & Visuals** | Native SVG or charting libraries | Add domain-specific charting libraries (e.g., `lightweight-charts`, Chart.js) when required | Lightweight and accessible data visualization |
-| **Unit & Component Testing** | Vitest, JSDOM | Unit tests for pure utilities and component behavior | Fast ESM-native test runner |
+| **Unit & Component Testing** | Vitest (run under Node: `vitest run`), JSDOM, Testing Library | Unit tests for pure utilities and component behavior | Fast ESM-native test runner |
 | **Browser E2E Testing** | Playwright (Chromium) | Critical user journeys with 100% mocked backend API endpoints | Reliable browser automation without flakiness |
 
 ---
@@ -42,13 +48,13 @@ These conventions define the standard defaults when building a native desktop ap
 
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
-| **Language & Toolchain** | Rust (2024 edition), pinned 1.97.1 | Core systems runtime across all target OSs | Memory safety, zero-cost abstractions, deterministic domain execution |
-| **UI Framework** | GPUI via `gpui-kit = "=0.8.0"` | Native GPU-accelerated desktop user interface | Fast immediate-mode feel with retained efficiency, high FPS |
+| **Language & Toolchain** | Rust (2024 edition), pinned 1.100.1 in `rust-toolchain.toml` | Core systems runtime across all target OSs | Memory safety, zero-cost abstractions, deterministic domain execution |
+| **UI Framework** | GPUI via `gpui-kit = "=0.12.0"` | Native GPU-accelerated desktop user interface | Fast immediate-mode feel with retained efficiency, high FPS |
 | **Workspace Architecture** | 4-Crate Acyclic (`core`, `app`, `storage`, `desktop`) | Segregating domain logic from UI, state, and persistence | Testable engine without window manager, strict boundary enforcement |
 | **State Ownership** | Single `SessionController` on UI executor | Command dispatch, session state, and monotonic revisions | Prevents race conditions; atomic revisioning |
 | **View State Transport** | Immutable `Arc<Projection>` slices | Passing read-only state projections to GPUI views | Zero lock contention, thread-safe, no deep clones on re-renders |
 | **Persistence & Snapshot** | Versioned JSON, atomic rename coordinator | Single local user profile and preferences persistence | Simple zero-dependency file storage; crash resilience via `.recovery` |
-| **Concurrency & I/O** | Dedicated background storage worker (250ms debouncing) | Serialized file persistence and background calculations | Keeps the main UI executor responsive (60+ FPS) |
+| **Concurrency & I/O** | Dedicated background storage worker (unbounded channel, 250 ms debounce, 2 s max delay, flush on quit) | Serialized file persistence and background calculations | Keeps the main UI executor responsive (60+ FPS) |
 | **Arithmetic Integrity** | Checked integer math (`u32`/`u64`/`u128`) | Domain math, financial accounting, and entity IDs | Strictly eliminates IEEE-754 floating point rounding drift |
 | **Packaging & Distribution** | Native bundles: macOS (.app/DMG), Windows (Inno Setup EXE), Linux (.deb) | Platform-specific installable distribution outputs | Frictionless native installation matching platform user expectations |
 
@@ -61,7 +67,7 @@ These conventions define the standard defaults when building a 100% Apple-native
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
 | **Language & Concurrency** | Swift 6 (`.v6` language mode) | Core systems language with strict data-race safety | Thread-safety guaranteed at compile time via `Sendable` and actors |
-| **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative UI for macOS 14+ (Sonoma) & 15+ (Sequoia) | Fluid 120Hz ProMotion animations, native window chrome, Liquid Glass |
+| **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative UI for macOS 26+ (Tahoe) | Fluid 120Hz ProMotion animations, native window chrome, Liquid Glass |
 | **Data Persistence** | SwiftData (`@Model`) | Persistent relational storage on local SQLite | Lightweight declarative schemas, safe `#Predicate`, profile isolation |
 | **Data Visualizations** | Apple Charts (`import Charts`) | Realized P&L curves, bar charts, distribution grids | Hardware-accelerated native vector rendering with hover scrubbing |
 | **Network Client** | `HttpClientProtocol` + `URLSessionHttpClient` | External HTTP APIs and remote data synchronization | Clean async/await abstraction located strictly in `Services/` |
@@ -90,7 +96,7 @@ These conventions define the standard defaults when building a 100% Apple-native
 > - **Do NOT use npm/yarn/pnpm**: Always use `bun` as the project package manager and script runner to maintain lockfile consistency.
 > - **Do NOT embed external calls directly in services**: Always wrap outbound third-party APIs in a `clients/` adapter behind a trait.
 > - **Do NOT use Tailwind `@layer components` for feature or page styling**: Colocate styles directly in Svelte components with utility classes or scoped `<style>` blocks. Keep global `src/app.css` strictly for design tokens, CSS variables, and base resets.
-> - **Do NOT mix GPUI forks or unpin GPUI Kit**: Always use `gpui_kit` re-exports (`gpui-kit = "=0.8.0"`). Do not track upstream Zed `main` independently or mix GPUI dependencies.
+> - **Do NOT mix GPUI forks or unpin GPUI Kit**: Always use `gpui_kit` re-exports (`gpui-kit = "=0.12.0"`). Do not track upstream Zed `main` independently or mix GPUI dependencies.
 > - **Do NOT perform disk or network I/O on the UI thread**: Desktop UI event handlers and render functions must never perform blocking filesystem or network operations. Always offload persistence to a background worker.
 > - **Do NOT use third-party UI packages or webviews in macOS**: Apple-native macOS apps must strictly use 100% native Apple frameworks (SwiftUI, SwiftData, Charts).
 > - **Do NOT make direct network calls in macOS views**: All HTTP calls must reside in `Services/` conforming to `HttpClientProtocol` and implemented via `URLSessionHttpClient`.

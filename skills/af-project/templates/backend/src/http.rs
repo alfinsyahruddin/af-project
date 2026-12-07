@@ -1,5 +1,5 @@
 use actix_cors::Cors;
-use actix_web::{error::InternalError, web, ResponseError};
+use actix_web::{ResponseError, error::InternalError, web};
 
 use crate::entities::app_error::AppError;
 

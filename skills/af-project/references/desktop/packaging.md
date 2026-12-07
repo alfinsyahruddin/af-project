@@ -9,7 +9,7 @@ This reference provides production-ready packaging workflows for distributing na
 | Platform | Primary Output | Packaging Method | Prerequisites |
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.app` bundle, `.dmg` | Shell scripts (`archive.sh`, `package.sh`), `hdiutil`, codesign | Xcode CLI tools, Apple Developer ID certificate (for notarization) |
-| **Windows** | Setup `.exe` | Inno Setup (`installer.iss`), `build.rs` embedding `winres` resources | Inno Setup 6+, MSVC compiler toolchain |
+| **Windows** | Setup `.exe` | Inno Setup (`installer.iss`), `build.rs` embedding `winresource` resources | Inno Setup 6+, MSVC compiler toolchain |
 | **Linux** | `.deb` package | Shell script (`package.sh`), `dpkg-deb`, freedesktop `.desktop` | Ubuntu/Debian environment, build-essential |
 
 ---
@@ -33,12 +33,13 @@ packaging/macos/
 set -euo pipefail
 
 TARGET="${1:-aarch64-apple-darwin}"
-APP_NAME="MyApp"
+CRATE_NAME="<app>"      # Cargo package prefix: builds `<app>-desktop` (lowercase, kebab-case)
+APP_NAME="<AppName>"    # User-facing bundle name: `<AppName>.app` (must match release.sh)
 VERSION="0.1.0"
-BUNDLE_ID="com.alfin.myapp"
+BUNDLE_ID="com.example.<app>"
 
 echo "==> Building release binary for $TARGET..."
-cargo build --release --locked --target "$TARGET" -p "$APP_NAME-desktop"
+cargo build --release --locked --target "$TARGET" -p "$CRATE_NAME-desktop"
 
 APP_BUNDLE="dist/$APP_NAME.app"
 rm -rf "$APP_BUNDLE"
@@ -46,7 +47,7 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS"
 mkdir -p "$APP_BUNDLE/Contents/Resources"
 
 # 1. Copy binary
-cp "target/$TARGET/release/$APP_NAME-desktop" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
+cp "target/$TARGET/release/$CRATE_NAME-desktop" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 chmod +x "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 
 # 2. Copy App Icons & Assets
@@ -93,17 +94,26 @@ Copy from [`templates/desktop/`](../../templates/desktop/) into the workspace ro
 Windows applications require embedded icons, version metadata in the executable PE header, and a professional Inno Setup installer.
 
 ### Embedding Windows Resources (`build.rs`)
+Add the maintained `winresource` crate (the successor of the unmaintained `winres`) as a build dependency of `crates/<app>-desktop`, using the latest stable version:
+
+```toml
+[build-dependencies]
+winresource = "0.1.34"
+```
+
 In `crates/<app>-desktop/build.rs`:
 ```rust
 fn main() {
-    if std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default() == "windows" {
-        let mut res = winres::WindowsResource::new();
+    // Checks the *target* OS, so cross-compiling from macOS/Linux still embeds resources.
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
+        let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icons/app.ico");
-        res.set("ProductName", "MyApp");
-        res.set("FileDescription", "MyApp Desktop Application");
-        res.set("LegalCopyright", "Copyright (c) 2026 Alfin Syahruddin");
-        if let Err(e) = res.compile() {
-            eprintln!("Failed to compile Windows resources: {e}");
+        res.set("ProductName", "<AppName>");
+        res.set("FileDescription", "<AppName> Desktop Application");
+        res.set("LegalCopyright", "Copyright (c) <year> <Owner>");
+        if let Err(error) = res.compile() {
+            // Surface in cargo output instead of silently shipping an icon-less binary.
+            println!("cargo::warning=failed to compile Windows resources: {error}");
         }
     }
 }
@@ -158,7 +168,8 @@ StartupNotify=true
 #!/bin/bash
 set -euo pipefail
 
-APP_NAME="myapp"
+CRATE_NAME="<app>"   # Cargo package prefix (`<app>-desktop`)
+APP_NAME="<app>"     # Debian package / executable name (lowercase)
 VERSION="0.1.0"
 ARCH="amd64"
 PKG_DIR="dist/${APP_NAME}_${VERSION}_${ARCH}"
@@ -170,7 +181,8 @@ mkdir -p "$PKG_DIR/usr/share/applications"
 mkdir -p "$PKG_DIR/usr/share/icons/hicolor/256x256/apps"
 
 # 1. Copy binary and desktop spec
-cp "target/release/$APP_NAME-desktop" "$PKG_DIR/usr/bin/$APP_NAME"
+cargo build --release --locked -p "$CRATE_NAME-desktop"
+cp "target/release/$CRATE_NAME-desktop" "$PKG_DIR/usr/bin/$APP_NAME"
 chmod 755 "$PKG_DIR/usr/bin/$APP_NAME"
 cp "packaging/linux/$APP_NAME.desktop" "$PKG_DIR/usr/share/applications/"
 cp "assets/icons/app-256.png" "$PKG_DIR/usr/share/icons/hicolor/256x256/apps/$APP_NAME.png"

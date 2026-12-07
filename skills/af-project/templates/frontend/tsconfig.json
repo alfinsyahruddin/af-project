@@ -2,7 +2,8 @@
 	"extends": "$app/tsconfig",
 	"compilerOptions": {
 		"sourceMap": true,
-		"strict": true
+		"strict": true,
+		"types": ["$app/types", "node", "unplugin-icons/types/svelte"]
 	},
 	"include": ["src", "tests", "*.ts", "*.js"],
 	"exclude": ["src/service-worker"]

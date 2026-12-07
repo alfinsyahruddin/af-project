@@ -26,7 +26,7 @@ export interface UpdateAppSettingsInput {
 
 ## 2. API Client Methods (`src/lib/api/settings.ts`)
 
-Encapsulate HTTP requests through the centralized transport in [`src/lib/api.ts`](foundations.md#1-centralized-typed-api-transport-srclibapits):
+Encapsulate HTTP requests through the centralized transport in [`src/lib/api.ts`](foundations.md#api-transport):
 
 ```ts
 import { request } from '#lib/api.js';
@@ -48,7 +48,7 @@ export async function updateSettings(input: UpdateAppSettingsInput): Promise<App
 
 ## 3. Reactive State Module (`src/lib/helpers/settings.svelte.ts`)
 
-Manage domain state, loading indicators, and error tracking using Svelte 5 runes and toast notifications:
+Manage domain state, loading indicators, and error tracking using Svelte 5 runes and toast notifications. Load and save failures are tracked separately: a failed save must never replace the form (and the user's unsaved input) with an error screen:
 
 ```ts
 import { fetchSettings, updateSettings } from '#lib/api/settings.js';
@@ -62,16 +62,19 @@ class SettingsState {
 	});
 	isLoading = $state(false);
 	isSaving = $state(false);
-	error = $state<string | null>(null);
+	/** Blocks the page: there is no data to edit. */
+	loadError = $state<string | null>(null);
+	/** Shown inline above the form: the user's edits stay on screen. */
+	saveError = $state<string | null>(null);
 
 	async load() {
 		this.isLoading = true;
-		this.error = null;
+		this.loadError = null;
 		try {
 			this.data = await fetchSettings();
 		} catch (err: unknown) {
-			this.error = err instanceof Error ? err.message : 'Failed to load settings';
-			toast.error(this.error);
+			this.loadError = err instanceof Error ? err.message : 'Failed to load settings';
+			toast.error(this.loadError);
 		} finally {
 			this.isLoading = false;
 		}
@@ -79,14 +82,14 @@ class SettingsState {
 
 	async save(input: UpdateAppSettingsInput) {
 		this.isSaving = true;
-		this.error = null;
+		this.saveError = null;
 		try {
 			this.data = await updateSettings(input);
 			toast.success('Settings updated successfully');
 			return true;
 		} catch (err: unknown) {
-			this.error = err instanceof Error ? err.message : 'Failed to update settings';
-			toast.error(this.error);
+			this.saveError = err instanceof Error ? err.message : 'Failed to update settings';
+			toast.error(this.saveError);
 			return false;
 		} finally {
 			this.isSaving = false;
@@ -105,7 +108,9 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 
 ```svelte
 <script lang="ts">
-	import Icon from '@iconify/svelte';
+	import IconCheck from '~icons/lucide/check';
+	import IconLoaderCircle from '~icons/lucide/loader-circle';
+	import IconSettings from '~icons/lucide/settings';
 	import type { AppSettings, UpdateAppSettingsInput } from '#lib/types/settings.js';
 
 	interface Props {
@@ -126,7 +131,7 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 
 	const hasChanges = $derived(
 		maintenanceMode !== settings.maintenance_mode ||
-		(systemAnnouncement || null) !== settings.system_announcement
+			(systemAnnouncement || null) !== settings.system_announcement
 	);
 
 	function handleSubmit(e: SubmitEvent) {
@@ -139,13 +144,17 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 </script>
 
 <div class="rounded-xl border border-(--border) bg-(--bg-card) p-6 shadow-xs">
-	<div class="flex items-center gap-3 mb-6">
-		<div class="flex size-10 items-center justify-center rounded-lg bg-(--color-accent)/10 text-(--color-accent)">
-			<Icon icon="lucide:settings" width="22" height="22" />
+	<div class="mb-6 flex items-center gap-3">
+		<div
+			class="flex size-10 items-center justify-center rounded-lg bg-(--color-accent)/10 text-(--color-accent)"
+		>
+			<IconSettings width="22" height="22" aria-hidden="true" />
 		</div>
 		<div>
 			<h2 class="text-lg font-semibold text-(--fg)">System Settings</h2>
-			<p class="text-sm text-(--fg-muted)">Manage platform maintenance mode and broadcast announcements.</p>
+			<p class="text-sm text-(--fg-muted)">
+				Manage platform maintenance mode and broadcast announcements.
+			</p>
 		</div>
 	</div>
 
@@ -154,22 +163,26 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 		<div class="flex items-center justify-between rounded-lg border border-(--border) p-4">
 			<div>
 				<span class="block font-medium text-(--fg)">Maintenance Mode</span>
-				<span class="block text-sm text-(--fg-muted)">Block non-admin users from accessing platform APIs</span>
+				<span class="block text-sm text-(--fg-muted)">
+					Block non-admin users from accessing platform APIs
+				</span>
 			</div>
 			<label class="relative inline-flex cursor-pointer items-center">
 				<input
 					type="checkbox"
 					bind:checked={maintenanceMode}
-					class="sr-only peer"
+					class="peer sr-only"
 					data-testid="maintenance-toggle"
 				/>
-				<div class="peer h-6 w-11 rounded-full bg-(--border) transition-colors peer-checked:bg-(--color-accent) peer-focus:ring-2 peer-focus:ring-(--color-accent)/20 after:absolute after:top-0.5 after:left-[2px] after:size-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
+				<div
+					class="peer h-6 w-11 rounded-full bg-(--border) transition-colors peer-checked:bg-(--color-accent) peer-focus:ring-2 peer-focus:ring-(--color-accent)/20 after:absolute after:top-0.5 after:left-[2px] after:size-5 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"
+				></div>
 			</label>
 		</div>
 
 		<!-- Announcement Textarea -->
 		<div>
-			<label for="announcement" class="block text-sm font-medium text-(--fg) mb-1.5">
+			<label for="announcement" class="mb-1.5 block text-sm font-medium text-(--fg)">
 				System Announcement
 			</label>
 			<textarea
@@ -191,10 +204,10 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 				class="inline-flex items-center gap-2 rounded-lg bg-(--color-accent) px-5 py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
 			>
 				{#if isSaving}
-					<Icon icon="lucide:loader-2" class="animate-spin" width="16" height="16" />
+					<IconLoaderCircle class="animate-spin" width="16" height="16" aria-hidden="true" />
 					Saving...
 				{:else}
-					<Icon icon="lucide:check" width="16" height="16" />
+					<IconCheck width="16" height="16" aria-hidden="true" />
 					Save Settings
 				{/if}
 			</button>
@@ -214,9 +227,10 @@ Mount the feature in a client route page and trigger the initial load:
 	import { onMount } from 'svelte';
 	import SettingsCard from '#lib/components/SettingsCard.svelte';
 	import { settingsState } from '#lib/helpers/settings.svelte.js';
+	import type { UpdateAppSettingsInput } from '#lib/types/settings.js';
 
 	onMount(() => {
-		settingsState.load();
+		void settingsState.load();
 	});
 </script>
 
@@ -229,15 +243,23 @@ Mount the feature in a client route page and trigger the initial load:
 		<div class="flex justify-center p-12 text-(--fg-muted)" data-testid="settings-loading">
 			Loading system settings...
 		</div>
-	{:else if settingsState.error}
-		<div class="rounded-lg bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-500">
-			{settingsState.error}
+	{:else if settingsState.loadError}
+		<div
+			role="alert"
+			class="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-500"
+		>
+			{settingsState.loadError}
 		</div>
 	{:else}
+		{#if settingsState.saveError}
+			<p role="alert" class="mb-4 text-sm text-red-500" data-testid="settings-save-error">
+				{settingsState.saveError}
+			</p>
+		{/if}
 		<SettingsCard
 			settings={settingsState.data}
 			isSaving={settingsState.isSaving}
-			onSave={(updated) => settingsState.save(updated)}
+			onSave={(updated: UpdateAppSettingsInput) => void settingsState.save(updated)}
 		/>
 	{/if}
 </main>
@@ -263,9 +285,9 @@ describe('SettingsCard Component', () => {
 			}
 		});
 
-		const toggle = screen.getByTestId('maintenance-toggle') as HTMLInputElement;
-		const input = screen.getByTestId('announcement-input') as HTMLTextAreaElement;
-		const saveBtn = screen.getByTestId('save-settings-btn') as HTMLButtonElement;
+		const toggle = screen.getByTestId<HTMLInputElement>('maintenance-toggle');
+		const input = screen.getByTestId<HTMLTextAreaElement>('announcement-input');
+		const saveBtn = screen.getByTestId<HTMLButtonElement>('save-settings-btn');
 
 		expect(toggle.checked).toBe(false);
 		expect(input.value).toBe('Hello');
@@ -284,7 +306,7 @@ describe('SettingsCard Component', () => {
 		const toggle = screen.getByTestId('maintenance-toggle');
 		await fireEvent.click(toggle);
 
-		const saveBtn = screen.getByTestId('save-settings-btn') as HTMLButtonElement;
+		const saveBtn = screen.getByTestId<HTMLButtonElement>('save-settings-btn');
 		expect(saveBtn.disabled).toBe(false);
 
 		await fireEvent.click(saveBtn);
@@ -306,7 +328,7 @@ Playwright tests exercise user journeys against the frontend dev server. Every b
 
 | Practice | Strictly Required (DO) | Invariant Violation (DON'T) |
 | :--- | :--- | :--- |
-| **API Interception** | Intercept every `/api/**` route before `page.goto`. | **Never** let requests hit a real backend via `route.continue()` or `route.fetch()`. |
+| **API Interception** | Route every request (`**/*`) before `page.goto`: mock `/api/**`, pass through the app's own origin, block and record everything else. | **Never** let requests hit a real backend or a third party (fonts, CDNs, icon APIs, analytics). |
 | **Unmocked Endpoints** | Record and abort the request, then assert the guard after the journey so background calls fail the test. | **Never** return generic fallback 200 `{}` envelopes to mask unmocked paths. |
 | **DOM Selectors** | Use accessible queries (`getByRole`, `getByTestId`, `getByText`). | **Never** use brittle class or tag selectors (e.g. `div.container > button:nth-child(2)`). |
 | **Assertions & Timing** | Use auto-waiting web assertions (`await expect(...).toBeVisible()`). | **Never** use arbitrary hardcoded sleep timers (`page.waitForTimeout(2000)`). |
@@ -314,9 +336,9 @@ Playwright tests exercise user journeys against the frontend dev server. Every b
 
 ### Starter Configuration and API Guard
 
-Use [`playwright.config.ts`](../../templates/frontend/playwright.config.ts) for the dev-server-only setup and service-worker blocking. Install the reusable [`mock-api.ts`](../../templates/frontend/tests/e2e/mock-api.ts) guard before navigation, then call `assertNoUnexpectedRequests()` after the journey. Unknown `/api/**` calls are recorded and aborted, so background polling is reported even when the page handles the failed fetch.
+Use [`playwright.config.ts`](../../templates/frontend/playwright.config.ts) for the dev-server-only setup and service-worker blocking. Install the reusable [`mock-api.ts`](../../templates/frontend/tests/e2e/mock-api.ts) guard before navigation, then call `assertNoUnexpectedRequests()` after the journey. Unknown `/api/**` calls and any third-party request are recorded and aborted, so background polling or hidden egress is reported even when the page handles the failed fetch. Icons are compiled in at build time (`unplugin-icons`), so rendering never needs the network.
 
-The isolated [`mock-api.test.ts`](../../templates/frontend/tests/e2e/mock-api.test.ts) deliberately issues an unexpected background request and verifies that the guard reports it. Extend this pattern with endpoint fixtures for each product journey; mock known method/path pairs and never use a permissive fallback.
+The isolated [`mock-api.test.ts`](../../templates/frontend/tests/e2e/mock-api.test.ts) renders the home page with zero egress, then deliberately issues an unexpected API request and a third-party request and verifies that the guard reports both. Extend this pattern with endpoint fixtures for each product journey; mock known method/path pairs and never use a permissive fallback.
 
 ### Execution Command
 ```sh

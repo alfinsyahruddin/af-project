@@ -6,14 +6,14 @@ This guide establishes the visual design standards, Liquid Glass materials, corn
 
 ## 1. Liquid Glass & Material Styling
 
-macOS applications embrace Apple's translucent system materials and modern Liquid Glass aesthetics to create visual depth that harmonizes with the user's desktop wallpaper:
+macOS applications embrace Apple's translucent system materials and modern Liquid Glass aesthetics to create visual depth that harmonizes with the user's desktop wallpaper. The deployment target is macOS 26, so Liquid Glass APIs are used directly without `#available` fallbacks:
 
 ### 1.1 Material Containers
 - Use `.background(.regularMaterial)` or `.background(.thinMaterial)` for content cards and panels.
 - Avoid 100% opaque, flat color backgrounds on main canvas panels so desktop wallpaper tints bleed through subtly.
 - Use interactive glass styling for clickable items:
   ```swift
-  .buttonStyle(.glass(.regular))
+  .buttonStyle(.glass)
   // or
   .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 12))
   ```
@@ -72,7 +72,7 @@ Always apply `.monospacedDigit()` to any text displaying numbers, quantities, pr
 ```swift
 Text(FormatHelpers.currencySignedText(pnl))
     .monospacedDigit()
-    .foregroundColor(pnl >= 0 ? .green : .red)
+    .foregroundStyle(pnl >= 0 ? .green : .red)
 ```
 
 ### 3.2 Currency & Number Formatting (`FormatHelpers`)

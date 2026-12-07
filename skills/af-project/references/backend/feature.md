@@ -6,14 +6,16 @@ This reference implementation demonstrates how to build a complete vertical slic
 
 ## 1. Domain DTOs (`entities/app_settings.rs`)
 
-Define strongly typed request and response DTOs for the feature:
+Define strongly typed request and response DTOs for the feature. Declarative validation uses the `validator` crate; add it when the first validated DTO lands (`validator = { version = "<latest>", features = ["derive"] }`):
 
 ```rust
 use serde::{Deserialize, Serialize};
+use validator::Validate;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Validate)]
 pub struct UpdateAppSettingsRequest {
     pub maintenance_mode: bool,
+    #[validate(length(max = 500))]
     pub system_announcement: Option<String>,
 }
 
@@ -31,9 +33,9 @@ pub struct AppSettingsResponse {
 Repositories own raw database interactions. Use parameterized queries and handle SQL errors:
 
 ```rust
-use sqlx::PgPool;
 use crate::entities::app_error::AppError;
 use crate::entities::app_settings::AppSettingsResponse;
+use sqlx::PgPool;
 
 #[derive(Clone)]
 pub struct SettingsRepository {
@@ -106,10 +108,14 @@ impl SettingsRepository {
 The service validates inputs, coordinates repositories, and invalidates or updates cache:
 
 ```rust
-use redis::aio::ConnectionManager;
+use redis::{AsyncCommands, aio::ConnectionManager};
+use validator::Validate;
+
 use crate::entities::app_error::AppError;
 use crate::entities::app_settings::{AppSettingsResponse, UpdateAppSettingsRequest};
 use crate::repositories::settings_repository::SettingsRepository;
+
+const MAINTENANCE_CACHE_KEY: &str = "app:settings:maintenance";
 
 #[derive(Clone)]
 pub struct SettingsService {
@@ -130,17 +136,20 @@ impl SettingsService {
         &self,
         req: UpdateAppSettingsRequest,
     ) -> Result<AppSettingsResponse, AppError> {
-        let updated = self.repo.update_settings(req.maintenance_mode, req.system_announcement).await?;
+        req.validate()
+            .map_err(|error| AppError::bad_request(error.to_string()))?;
 
-        // Invalidate or update cache if Redis is configured
-        if let Some(mut redis) = self.redis.clone() {
-            let cache_key = "app:settings:maintenance";
-            let val = if updated.maintenance_mode { "1" } else { "0" };
-            let _: Result<(), _> = redis::cmd("SET")
-                .arg(cache_key)
-                .arg(val)
-                .query_async(&mut redis)
-                .await;
+        let updated = self
+            .repo
+            .update_settings(req.maintenance_mode, req.system_announcement)
+            .await?;
+
+        // Invalidate (never overwrite) so readers repopulate from the database.
+        // A failed invalidation is logged instead of silently leaving stale cache.
+        if let Some(mut redis) = self.redis.clone()
+            && let Err(error) = redis.del::<_, ()>(MAINTENANCE_CACHE_KEY).await
+        {
+            log::error!("settings cache invalidation failed: {error}");
         }
 
         Ok(updated)
@@ -155,11 +164,14 @@ impl SettingsService {
 Handlers extract parameters, invoke services, and convert results into `AppResponse<T>`:
 
 ```rust
-use actix_web::{get, patch, web::{Data, Json}};
 use crate::entities::app_response::{AppResponse, IntoResponseTrait};
 use crate::entities::app_settings::{AppSettingsResponse, UpdateAppSettingsRequest};
 use crate::guards::{AuthenticatedUser, RequireAdmin};
 use crate::services::settings_service::SettingsService;
+use actix_web::{
+    get, patch,
+    web::{Data, Json},
+};
 
 #[get("/api/settings")]
 pub async fn get_settings(
@@ -169,10 +181,11 @@ pub async fn get_settings(
     service.get_settings().await.json()
 }
 
+// `RequireAdmin` already authenticates; never extract it together with
+// `AuthenticatedUser`, or the JWT decode and Redis session lookup run twice.
 #[patch("/api/settings")]
 pub async fn update_settings(
     service: Data<SettingsService>,
-    _user: AuthenticatedUser,
     _admin: RequireAdmin,
     body: Json<UpdateAppSettingsRequest>,
 ) -> AppResponse<AppSettingsResponse> {
@@ -186,15 +199,24 @@ pub async fn update_settings(
 
 Extractors authenticate credentials, validate active Redis sessions, and enforce role requirements before route handlers execute:
 
+### `guards/mod.rs`
+```rust
+pub mod authenticated_user;
+pub mod require_admin;
+
+pub use authenticated_user::AuthenticatedUser;
+pub use require_admin::RequireAdmin;
+```
+
 ### `guards/authenticated_user.rs`
 ```rust
+use actix_web::{FromRequest, HttpRequest, dev::Payload, http::header::AUTHORIZATION, web::Data};
 use std::{future::Future, pin::Pin};
-use actix_web::{dev::Payload, http::header::AUTHORIZATION, web::Data, FromRequest, HttpRequest};
 
 use crate::{
     entities::{app_config::AppConfig, app_error::AppError},
     enums::token_type::TokenType,
-    helpers::token_helper::{decode_token, Claims},
+    helpers::token_helper::{Claims, decode_token},
     services::session_service::SessionService,
 };
 
@@ -242,12 +264,12 @@ pub async fn authenticate_request(request: &HttpRequest) -> Result<Authenticated
 
 ### `guards/require_admin.rs`
 ```rust
+use actix_web::{FromRequest, HttpRequest, dev::Payload};
 use std::{future::Future, pin::Pin};
-use actix_web::{dev::Payload, FromRequest, HttpRequest};
 
 use crate::{
     entities::app_error::AppError,
-    guards::authenticated_user::{authenticate_request, AuthenticatedUser},
+    guards::authenticated_user::{AuthenticatedUser, authenticate_request},
 };
 
 #[derive(Debug)]
@@ -264,7 +286,9 @@ impl FromRequest for RequireAdmin {
         Box::pin(async move {
             let user = authenticate_request(&request).await?;
             if !user.claims.role.is_admin() {
-                return Err(AppError::Forbidden("Administrator access is required".into()));
+                return Err(AppError::Forbidden(
+                    "Administrator access is required".into(),
+                ));
             }
             Ok(Self { user })
         })
@@ -279,9 +303,9 @@ impl FromRequest for RequireAdmin {
 Isolate outbound HTTP calls behind an async trait so services can be tested with fakes/mocks without external network access:
 
 ```rust
+use crate::entities::app_error::AppError;
 use async_trait::async_trait;
 use reqwest::Client;
-use crate::entities::app_error::AppError;
 
 #[async_trait]
 pub trait ExternalClientTrait: Send + Sync {
@@ -304,12 +328,22 @@ impl ExternalClient {
 impl ExternalClientTrait for ExternalClient {
     async fn fetch_data(&self, endpoint: &str) -> Result<String, AppError> {
         let url = format!("{}{}", self.base_url, endpoint);
-        let res = self.http.get(&url).send().await.map_err(|e| {
-            eprintln!("Outbound request failed: {e}");
-            AppError::Internal
-        })?;
+        // `error_for_status` turns upstream 4xx/5xx into errors instead of "successful" bodies.
+        let res = self
+            .http
+            .get(&url)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(|error| {
+                log::error!("outbound request failed: {error}");
+                AppError::Internal
+            })?;
 
-        res.text().await.map_err(|_| AppError::Internal)
+        res.text().await.map_err(|error| {
+            log::error!("outbound response body unreadable: {error}");
+            AppError::Internal
+        })
     }
 }
 ```
@@ -341,7 +375,7 @@ ON CONFLICT (id) DO NOTHING;
 Black-box contract test verifying response envelope status code and error formatting:
 
 ```rust
-use actix_web::{http::StatusCode, test, web, App};
+use actix_web::{App, http::StatusCode, test, web};
 use backend::routes;
 
 #[actix_web::test]

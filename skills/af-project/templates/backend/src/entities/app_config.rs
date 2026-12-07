@@ -26,7 +26,9 @@ impl AppConfig {
             jwt_secret: required("JWT_SECRET")?,
             access_token_expiration_seconds: required("ACCESS_TOKEN_EXPIRATION_SECONDS")?
                 .parse()
-                .map_err(|_| "ACCESS_TOKEN_EXPIRATION_SECONDS must be an integer")?,
+                .map_err(
+                |_| "ACCESS_TOKEN_EXPIRATION_SECONDS must be an integer",
+            )?,
             refresh_token_expiration_seconds: required("REFRESH_TOKEN_EXPIRATION_SECONDS")?
                 .parse()
                 .map_err(|_| "REFRESH_TOKEN_EXPIRATION_SECONDS must be an integer")?,

@@ -53,73 +53,90 @@ The 4-crate workspace enforces unidirectional flow and strict separation of conc
 | **Thread Discipline** | Run all mutations on UI executor; run all disk I/O on background workers. | **Never** perform synchronous file or network I/O on the UI thread. |
 | **Domain Arithmetic** | Checked integer arithmetic only for business/financial units (prices, IDs, counts). | **Never** use floating-point numbers (`f32`/`f64`) for financial or critical accounting. |
 | **State Sharing** | Share projections with views as immutable `Arc<Projection>`. | **Never** wrap the entire state machine in a shared blocking mutex read by views. |
-| **Toolchain & Locks** | Build using `--locked` with pinned `rust-toolchain.toml` and dependencies. | **Never** change toolchain versions or upgrade unpinned UI crates ad-hoc. |
+| **Toolchain & Locks** | Build using `--locked`; exact pins only for `rust-toolchain.toml` and `gpui-kit`; other crates are latest stable at scaffold time, locked by `Cargo.lock`. | **Never** bump the toolchain or GPUI Kit separately; upgrade them together with `Cargo.lock`. |
 | **Commit Style** | Use descriptive natural language summaries without conventional prefixes. | **Never** use `feat:`, `fix:`, `chore:` prefixes. |
-| **Persistence Safety** | Write to `.tmp`, flush to disk, backup existing to `.recovery`, then atomic swap. | **Never** directly overwrite an existing snapshot without backup. |
+| **Persistence Safety** | Write `.tmp` + `sync_all`, copy current to `.recovery`, atomic rename, fsync the directory; load falls back to `.recovery`. | **Never** directly overwrite an existing snapshot or delete the last known-good copy. |
 
 ---
 
 ## 3. GPUI View & Component Patterns
 
 ### Modern GPUI View Implementation
-Views implement `gpui::Render` and consume immutable projections:
+Views implement `Render` (`render(&mut self, window: &mut Window, cx: &mut Context<Self>)`), observe the model entity, and consume immutable projections. Import GPUI only through `use gpui_kit::*;` (plus `gpui_kit::prelude::*` for `when`/`when_some`):
 
 ```rust
-use gpui::prelude::*;
-use gpui::{div, rgb, px, Render, ViewContext, WindowContext, InteractiveElement, StatefulInteractiveElement};
-use gpui_kit::theme::Theme;
-use std::sync::Arc;
+use gpui_kit::component::ActiveTheme;
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+
 use crate::app_model::AppModel;
 
-pub struct OrderBookView {
+pub struct WorkspaceView {
     app_model: AppModel,
+    _model_observer: Subscription,
 }
 
-impl OrderBookView {
-    pub fn new(app_model: AppModel, _cx: &mut ViewContext<Self>) -> Self {
-        Self { app_model }
+impl WorkspaceView {
+    pub fn new(app_model: AppModel, cx: &mut Context<Self>) -> Self {
+        // Re-render whenever the controller publishes a new projection
+        let model_observer = cx.observe(app_model.entity(), |_, _, cx| cx.notify());
+        Self {
+            app_model,
+            _model_observer: model_observer,
+        }
     }
 }
 
-impl Render for OrderBookView {
-    fn render(&mut self, cx: &mut ViewContext<Self>) -> impl IntoElement {
+impl Render for WorkspaceView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Arc clone only: views never lock or deep-copy domain state
         let projection = self.app_model.projection(cx);
-        let theme = cx.global::<Theme>();
+        let theme = cx.theme();
 
         div()
             .flex()
             .flex_col()
             .size_full()
-            .bg(theme.colors.surface)
-            .border_r_1()
-            .border_color(theme.colors.border)
+            .bg(theme.background)
+            .text_color(theme.foreground)
             .child(
                 div()
                     .h(px(36.0))
                     .px_3()
                     .flex()
                     .items_center()
+                    .border_b_1()
+                    .border_color(theme.border)
                     .text_sm()
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.text_primary)
-                    .child("Order Book")
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("Trading Preferences"),
             )
             .child(
                 div()
-                    .flex_1()
-                    .overflow_y_scroll()
-                    .children(projection.book_levels.iter().map(|level| {
-                        div()
-                            .h(px(24.0))
-                            .px_3()
-                            .flex()
-                            .justify_between()
-                            .items_center()
-                            .text_xs()
-                            .child(format!("{}", level.price))
-                            .child(format!("{} lots", level.quantity))
-                    }))
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .text_xs()
+                    .child(format!(
+                        "Buy fee: {} bps",
+                        projection.preferences.buy_fee_bps
+                    ))
+                    .child(format!(
+                        "Sell fee: {} bps",
+                        projection.preferences.sell_fee_bps
+                    ))
+                    .child(format!("Revision: {}", projection.revision)),
             )
+            .when_some(projection.status_message.clone(), |this, message| {
+                this.child(
+                    div()
+                        .px_3()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(message),
+                )
+            })
     }
 }
 ```
@@ -128,11 +145,14 @@ impl Render for OrderBookView {
 Bind actions declaratively using GPUI actions:
 
 ```rust
-use gpui::{actions, KeyBinding, AppContext};
+use gpui_kit::{App, KeyBinding, actions};
 
-actions!(workspace, [SubmitOrder, CancelOrder, ToggleTheme, OpenSettings]);
+actions!(
+    workspace,
+    [SubmitOrder, CancelOrder, ToggleTheme, OpenSettings]
+);
 
-pub fn register_keybindings(cx: &mut AppContext) {
+pub fn register_keybindings(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("enter", SubmitOrder, Some("OrderForm")),
         KeyBinding::new("escape", CancelOrder, Some("OrderForm")),
@@ -149,59 +169,81 @@ pub fn register_keybindings(cx: &mut AppContext) {
 The `SessionController` coordinates state mutations and emits serializable snapshots to the storage coordinator:
 
 ```rust
-pub struct SessionController {
-    state: TradingState,
-    revision: u64,
-    save_tx: crossbeam_channel::Sender<Snapshot>,
-}
+// Wiring (desktop main.rs): unbounded, so `send` never blocks the UI thread and never drops a revision
+let (save_tx, save_rx) = crossbeam_channel::unbounded::<Snapshot>();
+let coordinator = spawn_save_coordinator(save_rx, repository)?;
+let controller = SessionController::new(restored, save_tx);
 
-impl SessionController {
-    pub fn execute_command(&mut self, cmd: Command) -> Result<Outcome, AppError> {
-        // 1. Validate and execute in pure core engine
-        let outcome = self.state.apply_command(cmd)?;
-        
-        // 2. Increment monotonic session revision
-        self.revision += 1;
-        
-        // 3. Queue debounced snapshot save (non-blocking)
-        let snapshot = self.state.create_snapshot(self.revision);
-        let _ = self.save_tx.try_send(snapshot);
-        
-        Ok(outcome)
-    }
-}
+// In SessionController::update_preferences (full version: feature.md §2)
+new_pref.validate()?;                                   // 1. pure core rules
+let revision = self.revision.checked_add(1).ok_or(AppError::RevisionExhausted)?; // 2. checked revision
+self.current_projection = Arc::new(/* new projection */);  // 3. immutable projection
+save_tx.send(snapshot)                                  // 4. queue save; failure is reported, never ignored
 ```
 
 ### Storage Save Coordinator (Background Thread)
 ```rust
+use std::io;
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crossbeam_channel::{Receiver, RecvTimeoutError};
+use <app>_app::types::{SessionRepository, Snapshot};
+
+const DEBOUNCE: Duration = Duration::from_millis(250);
+/// Upper bound on how long a continuous burst can postpone a save.
+const MAX_DELAY: Duration = Duration::from_secs(2);
+
+/// Spawns the background writer. Join the returned handle after the sender is
+/// dropped (on quit): the newest pending snapshot is flushed before the thread exits.
 pub fn spawn_save_coordinator(
-    rx: crossbeam_channel::Receiver<Snapshot>,
+    rx: Receiver<Snapshot>,
     repository: Arc<dyn SessionRepository>,
-) {
+) -> io::Result<JoinHandle<()>> {
     std::thread::Builder::new()
         .name("storage-save-coordinator".into())
         .spawn(move || {
-            let mut latest_snapshot: Option<Snapshot> = None;
-            let debounce_duration = std::time::Duration::from_millis(250);
+            let mut pending: Option<Snapshot> = None;
+            let mut pending_since: Option<Instant> = None;
 
             loop {
-                // Drain channel and keep only the latest revision
-                match rx.recv_timeout(debounce_duration) {
+                match rx.recv_timeout(DEBOUNCE) {
                     Ok(snapshot) => {
-                        latest_snapshot = Some(snapshot);
-                    }
-                    Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
-                        if let Some(snapshot) = latest_snapshot.take() {
-                            if let Err(e) = repository.save_atomic(&snapshot) {
-                                log::error!("Failed background snapshot save: {e:?}");
-                            }
+                        // Coalesce everything already queued: keep only the newest revision
+                        pending = Some(rx.try_iter().last().unwrap_or(snapshot));
+                        let since = *pending_since.get_or_insert_with(Instant::now);
+                        if since.elapsed() >= MAX_DELAY {
+                            flush(repository.as_ref(), &mut pending, &mut pending_since);
                         }
                     }
-                    Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
+                    Err(RecvTimeoutError::Timeout) => {
+                        flush(repository.as_ref(), &mut pending, &mut pending_since);
+                    }
+                    Err(RecvTimeoutError::Disconnected) => {
+                        // Shutdown: never lose the last edit
+                        flush(repository.as_ref(), &mut pending, &mut pending_since);
+                        break;
+                    }
                 }
             }
         })
-        .expect("failed to spawn save coordinator thread");
+}
+
+fn flush(
+    repository: &dyn SessionRepository,
+    pending: &mut Option<Snapshot>,
+    pending_since: &mut Option<Instant>,
+) {
+    *pending_since = None;
+    if let Some(snapshot) = pending.take()
+        && let Err(error) = repository.save(&snapshot)
+    {
+        log::error!(
+            "background snapshot save failed (revision {}): {error}",
+            snapshot.revision
+        );
+    }
 }
 ```
 
@@ -212,7 +254,10 @@ pub fn spawn_save_coordinator(
 Never overwrite a valid user snapshot directly. Use atomic multi-phase writing with recovery fallback:
 
 1. **Serialize to Temporary File**: Write serialized JSON to `<profile>.json.tmp`.
-2. **Sync File to Storage Medium**: Ensure OS disk caches are flushed (`file.sync_all()`).
-3. **Backup Existing Profile**: Rename current `<profile>.json` to `<profile>.json.recovery` (preserving prior working state).
-4. **Atomic Rename**: Rename `<profile>.json.tmp` to `<profile>.json`.
-5. **Clean Recovery**: Remove old `.recovery` only after atomic swap completes successfully.
+2. **Sync File to Storage Medium**: `file.sync_all()` before any rename, so the new bytes are durable.
+3. **Keep Last Known-Good Copy**: *Copy* (not rename) current `<profile>.json` to `<profile>.json.recovery` and sync it, so a valid live file exists at every instant.
+4. **Atomic Rename**: Rename `<profile>.json.tmp` over `<profile>.json`.
+5. **Sync the Directory** (Unix): `File::open(dir)?.sync_all()` so the rename itself survives power loss.
+6. **Keep `.recovery`**: never delete it after the swap; loading falls back to it when the live file is missing or corrupt.
+
+Reference implementation: [`feature.md` §3](feature.md#3-storage-persistence-port--adapter-app-storagesrclibrs).

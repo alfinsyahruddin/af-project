@@ -13,8 +13,8 @@ These optional components provide production-grade authentication, password hash
 
 ## 2. Password Hashing & JWT Lifecycle
 
-- Password hashing using Argon2id with cryptographically secure random salts is implemented in [`hash_helper.rs`](../../templates/backend/src/helpers/hash_helper.rs).
-- HMAC-SHA256 token creation and claims decoding are implemented in [`token_helper.rs`](../../templates/backend/src/helpers/token_helper.rs).
+- Password hashing using Argon2id is implemented in [`hash_helper.rs`](../../templates/backend/src/helpers/hash_helper.rs). With `argon2` 0.6, `hash_password(password_bytes)` generates the random salt itself; parse stored hashes with `password_hash::phc::PasswordHash`. Hashing is CPU-heavy: call it through `web::block`, never directly on an async worker.
+- HMAC-SHA256 token creation (`encode_token`) and claims decoding (`decode_token`) are implemented in [`token_helper.rs`](../../templates/backend/src/helpers/token_helper.rs). `jsonwebtoken` 12 needs an explicit crypto backend (`default-features = false, features = ["rust_crypto"]`), and `EncodingKey::from_secret` / `DecodingKey::from_secret` return `Result`. Token lifetimes come from `AppConfig`, and expiry arithmetic is checked.
 
 > [!CAUTION]
 > Never log raw passwords, access tokens, or password hashes in server log streams or error traces.
@@ -31,12 +31,12 @@ To enable multi-device session revocation:
 2. Maintain a set of active session IDs per user at `auth:user-sessions:{user_id}`.
 
 - Redis connection manager setup is provided in [`setup_redis.rs`](../../templates/backend/src/setup/setup_redis.rs).
-- Multi-device session lifecycle methods (creation, validation, single revocation, and global user revocation) are implemented in [`session_service.rs`](../../templates/backend/src/services/session_service.rs).
+- Multi-device session lifecycle methods (creation, validation, single revocation, and global user revocation) are implemented in [`session_service.rs`](../../templates/backend/src/services/session_service.rs). Creation and revocation run as atomic `MULTI` pipelines, so a crash can never leave a session key without its user-set entry (or vice versa), and global revocation deletes every key in a single `DEL`.
 
 ---
 
 ## 4. Standard Backend Dependencies (`Cargo.toml`)
 
-Keep runtime and dependency compatibility requirements aligned with the backend starter and the versions supported by the project environment.
+Use the latest stable crate versions at scaffold time (see [Tech Stack](../tech-stack.md)); the starter declares the versions it was verified against. Add optional crates (`validator`, `async-trait`, ...) only when the first feature needs them.
 
 See the authoritative [backend `Cargo.toml`](../../templates/backend/Cargo.toml) for dependencies and the release profile. Keep version and profile changes there; this reference records the compatibility decision above.

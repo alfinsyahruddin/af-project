@@ -1863,11 +1863,13 @@
           function o(e, t, n, a, r, s) {
             for (var i in n)
               if (n.hasOwnProperty(i) && n[i]) {
-                var o = n[i];
-                o = Array.isArray(o) ? o : [o];
-                for (var l = 0; l < o.length; ++l) {
+                // Named `patterns` (not `o`) so the recursive matchGrammar call `o(...)` below
+                // is not shadowed by this local ("o is not a function").
+                var patterns = n[i];
+                patterns = Array.isArray(patterns) ? patterns : [patterns];
+                for (var l = 0; l < patterns.length; ++l) {
                   if (s && s.cause == i + "," + l) return;
-                  var u = o[l],
+                  var u = patterns[l],
                     c = u.inside,
                     g = !!u.lookbehind,
                     d = !!u.greedy,
@@ -2422,10 +2424,28 @@
       }
 
       // Client-side Syntax Highlighter and Line Number Renderer
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
       function renderDynamicCodeBlocks() {
         if (typeof Prism === "undefined") return;
 
         document.querySelectorAll(".raw-code-block").forEach((block) => {
+          // Isolate each block: one bad snippet must never stop later blocks from rendering.
+          try {
+            renderCodeBlock(block);
+          } catch (error) {
+            console.error("Code block rendering failed", error);
+            block.classList.remove("raw-code-block");
+          }
+        });
+      }
+
+      function renderCodeBlock(block) {
           let lang = (block.getAttribute("data-lang") || "text").toLowerCase();
           if (lang === "rs") lang = "rust";
           if (lang === "ts") lang = "typescript";
@@ -2442,7 +2462,9 @@
             10,
           );
           const isDiff = block.getAttribute("data-diff") === "true";
-          const raw = block.textContent.trim();
+          // Drop only leading/trailing blank lines: `trim()` would also strip the
+          // first line's indentation and misalign it with the rest of the snippet.
+          const raw = block.textContent.replace(/^\s*\n/, "").replace(/\s+$/, "");
 
           const grammar =
             Prism.languages[lang] ||
@@ -2452,11 +2474,12 @@
           const lines = raw.split("\n");
 
           let html = '<div class="code-table">';
-          lines.forEach((line, idx) => {
+          // Line numbers follow the new file: deleted lines get no number and do not advance it.
+          let nextLn = startLine;
+          lines.forEach((line) => {
             let type = "";
             let marker = "";
             let text = line;
-            let ln = startLine + idx;
 
             if (isDiff) {
               if (line.startsWith("-")) {
@@ -2472,7 +2495,14 @@
               }
             }
 
-            const highlighted = Prism.highlight(text, grammar, lang);
+            const ln = type === "del" ? "" : nextLn++;
+            let highlighted;
+            try {
+              highlighted = Prism.highlight(text, grammar, lang);
+            } catch (error) {
+              console.error("Syntax highlighting failed; rendering plain text", error);
+              highlighted = escapeHtml(text);
+            }
             html +=
               `<div class="code-row ${type ? "row-" + type : ""}">` +
               `<span class="cell-ln" data-ln="${ln}"></span>` +
@@ -2483,7 +2513,6 @@
           html += "</div>";
 
           block.outerHTML = html;
-        });
       }
 
       document.addEventListener("DOMContentLoaded", () => {

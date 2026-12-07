@@ -73,6 +73,17 @@ When modifying specific areas of a desktop application, run focused checks first
   ```sh
   cargo test --locked -p <app>-storage
   ```
+- **Loop 4: GPUI In-Process Interaction Verification**
+  ```sh
+  cargo test --locked -p <app>-desktop
+  ```
+- **Loop 5: Packaging Artifact Verification**
+  ```sh
+  # macOS bundle and archive:
+  bash packaging/macos/archive.sh
+  # Linux Debian package:
+  bash packaging/linux/package.sh
+  ```
 
 ---
 
@@ -88,27 +99,15 @@ xcodebuild \
   -destination 'platform=macOS' \
   build
 
-# 2. Swift Testing Suite (runs @Suite & @Test for domain helpers, formatters, and services)
-swift test
-
-# 3. Full Xcode Project Test Run (if project uses Xcode test bundle scheme)
+# 2. Swift Testing Suite through the Xcode test scheme (same as ./test.sh)
 xcodebuild \
   -project <AppName>.xcodeproj \
   -scheme <AppName> \
   -destination 'platform=macOS' \
   test
 ```
-- **Loop 4: GPUI In-Process Interaction Verification**
-  ```sh
-  cargo test --locked -p <app>-desktop
-  ```
-- **Loop 5: Packaging Artifact Verification**
-  ```sh
-  # macOS bundle and archive:
-  bash packaging/macos/archive.sh
-  # Linux Debian package:
-  bash packaging/linux/package.sh
-  ```
+
+`swift test` applies only to Swift Package Manager projects that have a `Package.swift`; the standard macOS app is an `.xcodeproj`, so use `./test.sh`.
 
 ---
 
@@ -141,6 +140,7 @@ When modifying database schemas:
    sqlx migrate run
    ```
 3. **Compile-Time Embedding**: Remember that `sqlx::migrate!()` runs at compile-time in Rust. Ensure new SQL files are present during `cargo check`, `cargo build`, and container image creation. Commit them only when a commit is authorized.
+4. **Offline Query Cache**: After changing any `sqlx::query!` macro or migration, regenerate the offline cache with `cargo sqlx prepare` (requires `DATABASE_URL`) and keep `.sqlx/` with the code; the Docker build compiles with `SQLX_OFFLINE=true`.
 
 ---
 

@@ -1,4 +1,4 @@
-use actix_web::{http::StatusCode, HttpResponse, ResponseError};
+use actix_web::{HttpResponse, ResponseError, http::StatusCode};
 use thiserror::Error;
 
 use crate::entities::base_response::BaseResponse;
@@ -66,21 +66,21 @@ impl ResponseError for AppError {
 
 impl From<sqlx::Error> for AppError {
     fn from(error: sqlx::Error) -> Self {
-        eprintln!("database error: {error}");
+        log::error!("database error: {error}");
         Self::Internal
     }
 }
 
 impl From<redis::RedisError> for AppError {
     fn from(error: redis::RedisError) -> Self {
-        eprintln!("redis error: {error}");
+        log::error!("redis error: {error}");
         Self::Internal
     }
 }
 
 impl From<jsonwebtoken::errors::Error> for AppError {
     fn from(error: jsonwebtoken::errors::Error) -> Self {
-        eprintln!("jwt error: {error}");
+        log::error!("jwt error: {error}");
         Self::Internal
     }
 }

@@ -1,5 +1,5 @@
-use sqlx::{postgres::PgPoolOptions, PgPool};
 use crate::entities::{app_config::AppConfig, app_error::AppError};
+use sqlx::{PgPool, postgres::PgPoolOptions};
 
 pub async fn setup_db(config: &AppConfig) -> Result<PgPool, AppError> {
     let pool = PgPoolOptions::new()
@@ -8,7 +8,7 @@ pub async fn setup_db(config: &AppConfig) -> Result<PgPool, AppError> {
         .await?;
 
     sqlx::migrate!().run(&pool).await.map_err(|error| {
-        eprintln!("database migration error: {error}");
+        log::error!("database migration error: {error}");
         AppError::Internal
     })?;
 

@@ -1,9 +1,15 @@
 import Testing
 import Foundation
 
-final class MockHttpClient: HttpClientProtocol {
-    var responseData: Data = Data()
-    var statusCode: Int = 200
+/// Immutable mock: `HttpClientProtocol` refines `Sendable`, so mocks are value types.
+struct MockHttpClient: HttpClientProtocol {
+    let responseData: Data
+    let statusCode: Int
+
+    init(responseData: Data = Data(), statusCode: Int = 200) {
+        self.responseData = responseData
+        self.statusCode = statusCode
+    }
 
     func _request<T: Codable>(
         _ url: String,
@@ -16,7 +22,9 @@ final class MockHttpClient: HttpClientProtocol {
         guard (200...299).contains(statusCode) else {
             throw AppNetworkError.httpError(statusCode: statusCode, data: responseData)
         }
-        return try JSONDecoder().decode(T.self, from: responseData)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(T.self, from: responseData)
     }
 }
 
@@ -26,31 +34,28 @@ private struct TestConfig: ConfigProtocol {
 
 @Suite("HttpClient Protocol & Mock Tests")
 struct HttpClientTests {
-    @Test("Mock client successfully decodes BaseResponse payload")
-    func testSuccessfulDecoding() async throws {
-        let mock = MockHttpClient()
-        let json = """
+    @Test("Mock client decodes the backend BaseResponse envelope")
+    func successfulDecoding() async throws {
+        let json = Data(#"""
         {
-            "code": 200,
-            "message": "OK",
-            "data": "server_online"
+            "data": "server_online",
+            "status": 200,
+            "message": null,
+            "timestamp": "2026-12-07T04:01:00.123456789Z"
         }
-        """.data(using: .utf8)!
-        mock.responseData = json
+        """#.utf8)
+        let service = ExampleService(client: MockHttpClient(responseData: json), config: TestConfig())
 
-        let service = ExampleService(client: mock, config: TestConfig())
         let response = try await service.requestStatus()
 
-        #expect(response.code == 200)
+        #expect(response.status == 200)
         #expect(response.data == "server_online")
+        #expect(response.message == nil)
     }
 
     @Test("Mock client throws httpError when status code is 404")
-    func testHttpErrorStatus() async throws {
-        let mock = MockHttpClient()
-        mock.statusCode = 404
-        mock.responseData = "Not Found".data(using: .utf8)!
-
+    func httpErrorStatus() async throws {
+        let mock = MockHttpClient(responseData: Data("Not Found".utf8), statusCode: 404)
         let service = ExampleService(client: mock, config: TestConfig())
 
         await #expect(throws: AppNetworkError.self) {

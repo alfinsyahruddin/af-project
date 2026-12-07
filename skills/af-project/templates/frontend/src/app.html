@@ -4,6 +4,21 @@
 		<meta charset="utf-8" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.png" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<script>
+			// Apply the saved (or system) theme before first paint to avoid a light flash
+			// and keep ThemeToggle in sync with the rendered theme.
+			(() => {
+				try {
+					const stored = localStorage.getItem('theme');
+					const dark = stored
+						? stored === 'dark'
+						: matchMedia('(prefers-color-scheme: dark)').matches;
+					document.documentElement.classList.toggle('dark', dark);
+				} catch {
+					// Storage unavailable: keep the default light theme.
+				}
+			})();
+		</script>
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

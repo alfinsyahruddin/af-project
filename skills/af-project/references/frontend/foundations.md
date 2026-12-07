@@ -12,14 +12,14 @@ Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is i
 
 - [`+layout.ts`](../../templates/frontend/src/routes/+layout.ts) disables SSR and prerendering. Keep this application in pure CSR mode; do not add SvelteKit server routes.
 - [`+layout.svelte`](../../templates/frontend/src/routes/+layout.svelte) imports the global stylesheet, renders the route snippet, and mounts the shared toast viewport.
-- [`app.html`](../../templates/frontend/src/app.html) is the document shell. Keep app-specific metadata and shell attributes here.
+- [`app.html`](../../templates/frontend/src/app.html) is the document shell. Its inline script applies the saved (or system) theme before first paint, so there is no light flash and `ThemeToggle` matches the rendered theme. Keep app-specific metadata and shell attributes here.
 - [`app.css`](../../templates/frontend/src/app.css) owns Tailwind CSS v4 setup, dark-mode variant, theme tokens, semantic color variables, and global resets. Put feature styling in component utility classes or scoped styles; avoid global feature abstractions and `@layer components`.
 
 ## Build and test configuration
 
-The authoritative setup is in [`vite.config.ts`](../../templates/frontend/vite.config.ts), [`tsconfig.json`](../../templates/frontend/tsconfig.json), [`vitest.config.ts`](../../templates/frontend/vitest.config.ts), and [`playwright.config.ts`](../../templates/frontend/playwright.config.ts). The matching scripts and dependency versions live in [`package.json`](../../templates/frontend/package.json).
+The authoritative setup is in [`vite.config.ts`](../../templates/frontend/vite.config.ts), [`tsconfig.json`](../../templates/frontend/tsconfig.json), [`vitest.config.ts`](../../templates/frontend/vitest.config.ts), [`playwright.config.ts`](../../templates/frontend/playwright.config.ts), [`eslint.config.js`](../../templates/frontend/eslint.config.js), and [`prettier.config.js`](../../templates/frontend/prettier.config.js). Icons come from `unplugin-icons` (`import IconSun from '~icons/lucide/sun'`), configured in `vite.config.ts` and typed via `unplugin-icons/types/svelte` in `tsconfig.json`. The matching scripts and dependency versions live in [`package.json`](../../templates/frontend/package.json).
 
-When adapting these files, preserve the `#lib/*` import mapping and `.js` extensions on TypeScript imports. Keep Vitest on jsdom and Playwright pointed at the frontend dev server only. Playwright must block service workers and intercept every API request with a known mock; see [the E2E feature guidance](feature.md#7-zero-egress-playwright-e2e-test).
+When adapting these files, preserve the `#lib/*` import mapping and `.js` extensions on TypeScript imports. Keep Vitest on jsdom (run under Node with `vitest run`) and Playwright pointed at the frontend dev server only. Playwright must block service workers, mock every API request, and block third-party requests; see [the E2E feature guidance](feature.md#7-zero-egress-playwright-e2e-test-testse2esettingstestts).
 
 ## Adding a foundation module
 

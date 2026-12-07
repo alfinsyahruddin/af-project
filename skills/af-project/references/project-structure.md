@@ -76,7 +76,7 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 <desktop-project>/
 ├── Cargo.toml                 # Workspace manifest & pinned dependency declarations
 ├── Cargo.lock                 # Locked dependency graph
-├── rust-toolchain.toml        # Pinned compiler toolchain (Rust 1.97.1)
+├── rust-toolchain.toml        # Pinned compiler toolchain (Rust 1.100.1)
 ├── AGENTS.md                  # Contributor entrypoint and critical invariants
 ├── README.md                  # Project overview, prerequisites, and build steps
 │
@@ -139,7 +139,7 @@ The standard repository layout for a 100% Apple-native macOS application (SwiftU
 
 ```text
 <macos-project>/
-├── <AppName>.xcodeproj        # Xcode project configured for macOS 14+
+├── <AppName>.xcodeproj        # Xcode project, minimum deployment target macOS 26
 ├── run.sh                     # Build Debug and launch
 ├── test.sh                    # Run the test suite
 ├── release.sh                 # Build Release .app into /Users/Shared/data/af-project
@@ -197,8 +197,8 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Desktop State Projection** | `crates/<app>-app/src/projection/` | Read-only DTO shared behind `Arc<Projection>`. |
 | **Desktop Command Workflow Test** | `crates/<app>-app/tests/` | Multi-step command execution without window creation. |
 | **Desktop Storage Repository** | `crates/<app>-storage/src/` | Implements `SessionRepository` port via versioned JSON. |
-| **Desktop Atomic Save Worker** | `crates/<app>-storage/src/` | Background thread with 250ms debouncing and `.recovery` backup. |
-| **Desktop GPUI View / Panel** | `crates/<app>-desktop/src/views/` | Implements `gpui::Render`; reads immutable projections. |
+| **Desktop Atomic Save Worker** | `crates/<app>-storage/src/` | Background thread: unbounded channel, 250 ms debounce, flush on quit, `.recovery` fallback. |
+| **Desktop GPUI View / Panel** | `crates/<app>-desktop/src/views/` | Implements `Render` (via `gpui_kit::*`); observes the model and reads immutable projections. |
 | **Desktop Modal Dialog** | `crates/<app>-desktop/src/modals/` | Self-contained GPUI view with scoped keyboard dismissal. |
 | **Desktop Keyboard Shortcut** | `crates/<app>-desktop/src/actions/` | Declarative action bound via `cx.bind_keys`. |
 | **Desktop Packaging Script** | `packaging/<platform>/` | macOS `archive.sh`, Windows `installer.iss`, Linux `package.sh`. |
@@ -210,6 +210,23 @@ When adding new files or features, use this lookup table to determine the exact 
 | **macOS Reusable Control** | `<AppName>/Components/` | Desktop controls, badges (`StatusBadge`), and custom tables. |
 | **macOS Feature Screen** | `<AppName>/Pages/<Feature>/` | Screen view, subcomponents, and feature helpers. |
 | **macOS Unit Test Suite** | `<AppName>Tests/` | Modern Apple Swift Testing suite (`@Suite`, `@Test`). |
+
+### Feature Subfolders for Large Projects
+
+Type-based folders stay flat while they are small. When a folder grows large (as a rule of thumb, more than about 15 files, or several features each contributing 3+ files), group its files into **feature subfolders**. This is optional: the agent decides per folder, and the type-based top-level folder always stays the same, so placement rules and guardrails are unchanged.
+
+| Stack | Folder | Example subfolders |
+| :--- | :--- | :--- |
+| macOS | `Entities/`, `Enums/` | `Entities/Products/ProductEntry.swift`, `Entities/Profile/ProfileEntity.swift`, `Enums/Trades/TradeStatus.swift` |
+| macOS | `Services/`, `Pages/` | `Services/Trading/OrderBookService.swift`, `Pages/Settings/Profile/ProfileSettingsView.swift` |
+| Backend | `src/entities/`, `src/services/` | `src/entities/products/product_dto.rs` with `src/entities/products/mod.rs` declaring the files |
+| Frontend | `src/lib/components/` | `src/lib/components/products/ProductCard.svelte`, `src/lib/components/profile/AvatarMenu.svelte` |
+
+Rules:
+- Name subfolders after a **feature or domain** (`Products`, `Profile`, `Trading`), never after a layer or kind (`Models`, `Misc`, `Common`).
+- Shared, cross-feature types stay at the folder root (e.g. `Entities/BaseResponse.swift`, `src/entities/app_error.rs`, `src/lib/components/ToastViewport.svelte`).
+- Keep the nesting to one level, apart from feature screens in `Pages/<Feature>/`.
+- When splitting a folder, move every feature file in one change and update imports and Rust `mod` declarations in the same change. Swift needs no import changes, because Xcode folder groups do not affect module visibility.
 
 ---
 

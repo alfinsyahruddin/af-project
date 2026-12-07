@@ -1,6 +1,7 @@
 <script lang="ts">
-	import Icon from '@iconify/svelte';
-	import { toggleTheme, getCurrentTheme } from '#lib/helpers/theme.js';
+	import IconMoon from '~icons/lucide/moon';
+	import IconSun from '~icons/lucide/sun';
+	import { getCurrentTheme, toggleTheme } from '#lib/helpers/theme.js';
 
 	interface Props {
 		ariaLabel?: string;
@@ -19,14 +20,14 @@
 <button
 	type="button"
 	onclick={handleToggle}
-	class="btn-interactive flex size-9 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-(--bg-card-hover)"
+	class="flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors duration-150 hover:bg-(--bg-card-hover)"
 	style="color: var(--fg-muted);"
 	aria-label={ariaLabel}
 	title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
 >
 	{#if isDark}
-		<Icon icon="lucide:sun" width="18" height="18" />
+		<IconSun width="18" height="18" aria-hidden="true" />
 	{:else}
-		<Icon icon="lucide:moon" width="18" height="18" />
+		<IconMoon width="18" height="18" aria-hidden="true" />
 	{/if}
 </button>

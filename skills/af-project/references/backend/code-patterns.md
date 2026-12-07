@@ -45,7 +45,7 @@ Requests flow through strictly segregated layers in one direction:
 ```
 
 ### Layer Responsibilities
-- **`entities/`**: Defines the data schema across the application: request DTOs, response DTOs, database row structs, domain errors ([`AppError`](foundations.md#2-centralized-error-handling)), and the response envelope ([`BaseResponse<T>`](foundations.md#1-unified-api-response-envelope), [`AppResponse<T>`](foundations.md#1-unified-api-response-envelope)). Contains zero business logic.
+- **`entities/`**: Defines the data schema across the application: request DTOs, response DTOs, database row structs, domain errors ([`AppError`](foundations.md#response-and-error-contract)), and the response envelope ([`BaseResponse<T>`](foundations.md#response-and-error-contract), [`AppResponse<T>`](foundations.md#response-and-error-contract)). Contains zero business logic.
 - **`routes/`**: Thin Actix-web handlers. Responsible only for parameter extraction and calling the appropriate service method. Always returns `AppResponse<T>`.
 - **`services/`**: The core business engine. Validates data, enforces permissions, coordinates database queries through repositories, manages cache via Redis, and calls external services.
 - **`repositories/`**: Manages all SQL persistence with PostgreSQL using SQLx. Uses parameterized queries exclusively. Never embeds business validation or authorization rules.

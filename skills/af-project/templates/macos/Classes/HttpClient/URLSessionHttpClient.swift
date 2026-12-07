@@ -5,13 +5,18 @@ public final class URLSessionHttpClient: HttpClientProtocol {
     private let session: URLSession
     private let decoder: JSONDecoder
 
-    public init(
-        session: URLSession = .shared,
-        decoder: JSONDecoder = JSONDecoder()
-    ) {
+    /// - Parameter decoder: A fully configured decoder. When omitted, a decoder using
+    ///   ISO-8601 dates (matching the backend envelope) is created. An injected decoder is
+    ///   used as-is and never mutated.
+    public init(session: URLSession = .shared, decoder: JSONDecoder? = nil) {
         self.session = session
-        self.decoder = decoder
-        self.decoder.dateDecodingStrategy = .iso8601
+        if let decoder {
+            self.decoder = decoder
+        } else {
+            let defaultDecoder = JSONDecoder()
+            defaultDecoder.dateDecodingStrategy = .iso8601
+            self.decoder = defaultDecoder
+        }
     }
 
     public func _request<T: Codable>(
@@ -26,10 +31,13 @@ public final class URLSessionHttpClient: HttpClientProtocol {
             throw AppNetworkError.invalidURL(url)
         }
 
-        if let queryParams = queryParams, !queryParams.isEmpty {
+        if let queryParams, !queryParams.isEmpty {
             var items = components.queryItems ?? []
-            for (key, value) in queryParams {
-                items.append(URLQueryItem(name: key, value: "\(value)"))
+            // Sorted keys keep URLs deterministic (stable cache keys and logs).
+            for key in queryParams.keys.sorted() {
+                if let value = queryParams[key] {
+                    items.append(URLQueryItem(name: key, value: "\(value)"))
+                }
             }
             components.queryItems = items
         }
@@ -42,13 +50,17 @@ public final class URLSessionHttpClient: HttpClientProtocol {
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        if let formData = formData {
+        if let formData {
             let boundary = "Boundary-\(UUID().uuidString)"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             request.httpBody = formData.encode(boundary: boundary)
-        } else if let body = body {
+        } else if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            do {
+                request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            } catch {
+                throw AppNetworkError.transportError(error)
+            }
         }
 
         do {
@@ -64,6 +76,11 @@ public final class URLSessionHttpClient: HttpClientProtocol {
             return try decoder.decode(T.self, from: data)
         } catch let error as AppNetworkError {
             throw error
+        } catch is CancellationError {
+            // Cancellation is not a failure: let structured concurrency see it as such.
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch let error as DecodingError {
             throw AppNetworkError.decodingError(error)
         } catch {

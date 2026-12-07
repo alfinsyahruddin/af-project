@@ -12,7 +12,7 @@ Desktop applications are structured as a clean, acyclic 4-crate Cargo workspace.
 flowchart TD
     desktop["<app>-desktop: GPUI bootstrap, views, modals, platform chrome"] --> app["<app>-app: session controller, commands, projections"]
     desktop --> storage["<app>-storage: atomic persistence, snapshot coordinator, locks"]
-    desktop --> kit["GPUI Kit and re-exported GPUI (=0.8.0)"]
+    desktop --> kit["GPUI Kit and re-exported GPUI (=0.12.0)"]
     storage --> app
     app --> core["<app>-core: domain types, rules, deterministic engine"]
 ```
@@ -45,12 +45,12 @@ flowchart TD
 
 ## 2. Workspace Toolchain & Dependency Pinning
 
-To guarantee reproducible builds across developer machines and CI pipelines, all desktop workspaces must strictly pin the compiler and key UI dependencies:
+Only two things are pinned exactly: the compiler (`rust-toolchain.toml`) and GPUI Kit (`=x.y.z`), because GPUI snapshots break between releases. Every other dependency uses the **latest stable version looked up at scaffold time** (crates.io), with `Cargo.lock` + `--locked` keeping builds reproducible. The versions below were current when this guide was last verified; look up newer ones when scaffolding.
 
 ### `rust-toolchain.toml`
 ```toml
 [toolchain]
-channel = "1.97.1"
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
 targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 ```
@@ -70,7 +70,7 @@ default-members = ["crates/<app>-desktop"]
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.97"
+rust-version = "1.100"
 license = "MIT"
 
 [workspace.dependencies]
@@ -78,15 +78,18 @@ license = "MIT"
 <app>-app = { path = "crates/<app>-app" }
 <app>-storage = { path = "crates/<app>-storage" }
 
-# Pinned GPUI snapshot via GPUI Kit
-gpui-kit = "=0.8.0"
+# GPUI via GPUI Kit: the ONLY exact pin (with rust-toolchain.toml). Upgrade Kit, toolchain and Cargo.lock together.
+gpui-kit = "=0.12.0"
 
-# Serialization & Core Utilities
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "1.0"
-thiserror = "=2.0.21"
-chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
-rand = "=0.9.4"
+# Everything else: latest stable at scaffold time; Cargo.lock + --locked keep builds reproducible.
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+crossbeam-channel = "0.5.17"
+log = "0.4.35"
+env_logger = "0.11.12"
+dirs = "7.0.0"
+tempfile = "3.27.0"
 
 [workspace.lints.clippy]
 all = "warn"
@@ -124,13 +127,14 @@ Desktop applications enforce a strict threading architecture to prevent UI freez
 ```
 
 1. **Single State Owner on UI Thread**:
-   - The `SessionController` (in `<app>-app`) is owned by the GPUI `Model` on the main UI executor.
+   - The `SessionController` (in `<app>-app`) is owned by a GPUI `Entity` (wrapped by `AppModel`) on the main UI executor.
    - All domain state mutations are strictly sequential and executed on the UI thread.
 2. **Zero Disk or Network I/O on UI Thread**:
    - Never perform synchronous file reading/writing, database access, or network calls inside GPUI view render loops or action handlers.
-   - Disk persistence is offloaded to a dedicated background worker thread using cross-thread channels (`mpsc` or `crossbeam-channel`).
+   - Disk persistence is offloaded to a dedicated background worker thread over an **unbounded** `crossbeam-channel` (sending never blocks the UI and never drops a revision; the worker coalesces).
 3. **Debounced Persistence & Coalescing**:
-   - Consecutive rapid user actions (e.g. typing, slider dragging) coalesce saves using a debounce window (typically 250 ms) to avoid thrashing disk I/O.
+   - Consecutive rapid user actions (e.g. typing, slider dragging) coalesce saves using a debounce window (typically 250 ms) with a maximum delay (e.g. 2 s) so continuous input cannot postpone saving forever.
+   - On quit, the sender is dropped and the worker thread is joined: the newest pending snapshot is always flushed.
 4. **Projections Behind `Arc` Slices**:
    - Views never take mutable locks on domain models.
    - The controller produces immutable snapshot projections wrapped in `Arc<Projection>`, enabling views to read data with zero lock contention and minimal cloning.
@@ -166,26 +170,80 @@ The desktop application initializes in standard sequence:
 1. **Environment & Logging Initialization**: Initialize logging subscriber (e.g. `env_logger` or `tracing`) with sensible defaults for release vs debug.
 2. **Directory & Lock Setup**: Locate standard OS application data directories (via `dirs` crate: `~/Library/Application Support/<app>` on macOS, `%APPDATA%\<app>` on Windows, `~/.local/share/<app>` on Linux). Acquire the exclusive profile `.lock`.
 3. **Storage & Controller Wiring**: Initialize storage repository, restore the latest validated snapshot or initialize fallback default state.
-4. **GPUI Application Launch**:
-   ```rust
-   use gpui::prelude::*;
-   use gpui::{App, AppContext, WindowOptions, Bounds, size, px};
+4. **GPUI Application Launch** (gpui-kit 0.12 API: `gpui_kit::application()`, `gpui_kit::open_window`, `Entity`/`Context<T>`/`Window`; no `ViewContext`, `WindowContext` or `new_view`):
 
-   fn main() {
-       let app = App::new();
-       app.run(|cx: &mut AppContext| {
-           // Register GPUI Kit components and theme
-           gpui_kit::init(cx);
-           
-           // Spawn main window with clamped default dimensions
-           let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
-           cx.open_window(
-               WindowOptions {
-                   window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
-                   ..Default::default()
-               },
-               |cx| cx.new_view(|cx| MainWorkspaceView::new(cx)),
-           ).expect("failed to open main window");
-       });
-   }
-   ```
+```rust
+mod app_model;
+mod keybindings;
+mod settings_modal;
+mod workspace_view;
+
+use std::error::Error;
+use std::sync::Arc;
+
+use <app>_app::controller::SessionController;
+use <app>_storage::FileSessionRepository;
+use <app>_storage::save_coordinator::spawn_save_coordinator;
+use gpui_kit::*;
+
+use crate::app_model::AppModel;
+use crate::workspace_view::WorkspaceView;
+
+fn main() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    if let Err(error) = run() {
+        log::error!("startup failed: {error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    // 1. OS data directory (profile lock acquisition omitted for brevity)
+    let data_dir = dirs::data_dir()
+        .ok_or("no OS application data directory")?
+        .join("<app>");
+    std::fs::create_dir_all(&data_dir)?;
+
+    // 2. Storage, restored state, background save coordinator
+    let repository = Arc::new(FileSessionRepository::new(&data_dir));
+    let restored = repository.load_latest()?;
+    let (save_tx, save_rx) = crossbeam_channel::unbounded();
+    let coordinator = spawn_save_coordinator(save_rx, repository)?;
+    let controller = SessionController::new(restored, save_tx);
+
+    // 3. GPUI application
+    gpui_kit::application().run(move |cx: &mut App| {
+        gpui_kit::init(cx);
+        keybindings::register_keybindings(cx);
+
+        let app_model = AppModel::new(controller, cx);
+
+        // Flush the last snapshot before the process exits
+        let quit_model = app_model.clone();
+        let mut coordinator = Some(coordinator);
+        cx.on_app_quit(move |cx| {
+            quit_model.close_persistence(cx);
+            if let Some(handle) = coordinator.take()
+                && handle.join().is_err()
+            {
+                log::error!("save coordinator panicked during shutdown");
+            }
+            async {}
+        })
+        .detach();
+
+        let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        };
+        if let Err(error) = gpui_kit::open_window(options, cx, |_, cx| {
+            cx.new(|cx| WorkspaceView::new(app_model, cx))
+        }) {
+            log::error!("failed to open main window: {error}");
+            cx.quit();
+        }
+    });
+    Ok(())
+}
+```

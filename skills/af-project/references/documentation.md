@@ -44,7 +44,7 @@ The root `README.md` begins with a centered branding and preview block followed 
 **AI-powered backtesting platform for the Indonesia Stock Exchange (IDX).**
 
 <p align="center">
-    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.80+-orange?logo=rust" alt="Rust"/></a>
+    <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-1.100+-orange?logo=rust" alt="Rust"/></a>
     <a href="https://svelte.dev/"><img src="https://img.shields.io/badge/Svelte-5_Runes-FF3E00?logo=svelte" alt="Svelte 5"/></a>
     <a href="https://sectors.app"><img src="https://img.shields.io/badge/Data-Sectors.app-ff0000" alt="Sectors.app"/></a>
 </p>

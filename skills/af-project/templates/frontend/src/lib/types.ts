@@ -1,3 +1,4 @@
+/** Backend response envelope (`BaseResponse<T>` in the Rust backend). */
 export interface ApiEnvelope<T> {
 	data: T | null;
 	status: number;
