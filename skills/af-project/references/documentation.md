@@ -78,7 +78,7 @@ See the authoritative starter template in [`templates/AGENTS.md`](../templates/A
 
 It contains three mandatory sections:
 1. **Documentation Index**: Quick lookup table mapping modular guides under `docs/` (`docs/backend.md`, `docs/frontend.md`, etc.).
-2. **Inviolable Golden Rules**: Explicit architectural constraints (strict layering, unified API envelope, zero unwraps, Svelte 5 runes, CSR only, zero-egress E2E, natural language commits, append-only migrations, no `@layer components` for view styling).
+2. **Inviolable Golden Rules**: Explicit architectural constraints (strict layering, unified API envelope, zero unwraps, Svelte 5 runes, chosen frontend render mode [CSR/SSR/SSG/Hybrid], zero-egress E2E, natural language commits, append-only migrations, no `@layer components` for view styling).
 3. **Verification Checklist**: Context-aware testing and reporting instructions.
 
 ---

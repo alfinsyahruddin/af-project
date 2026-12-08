@@ -9,8 +9,12 @@
 
 	const { ariaLabel = 'Toggle theme' }: Props = $props();
 
-	let theme = $state<'dark' | 'light'>(getCurrentTheme());
+	let theme = $state<'dark' | 'light'>('light');
 	const isDark = $derived(theme === 'dark');
+
+	$effect(() => {
+		theme = getCurrentTheme();
+	});
 
 	function handleToggle() {
 		theme = toggleTheme();

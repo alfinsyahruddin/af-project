@@ -1,6 +1,6 @@
 # Frontend Architecture & Code Patterns
 
-This guide defines the architectural standards, layer boundaries, and inviolable code rules for building SvelteKit single-page applications with Svelte 5 runes.
+This guide defines the architectural standards, layer boundaries, and inviolable code rules for building SvelteKit web frontends with Svelte 5 runes.
 
 ---
 
@@ -15,8 +15,8 @@ User actions flow through strictly segregated layers in one direction:
                                    │
                                    ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│ Client Routes (`src/routes/`)                                       │
-│ └─ CSR page layouts, navigation guards, route parameter binding     │
+│ Routes (`src/routes/`)                                              │
+│ └─ Page layouts, navigation guards, route params (+server in SSR)   │
 └──────────────────────────────────┬──────────────────────────────────┘
                                    │
                                    ▼
@@ -45,7 +45,10 @@ User actions flow through strictly segregated layers in one direction:
 ```
 
 ### Layer Responsibilities
-- **`src/routes/`**: Client-side routes (`+layout.svelte`, `+page.svelte`). Operates strictly in pure CSR mode (`export const ssr = false;` in root `+layout.ts`). Never create server routes (`+page.server.ts` or `+server.ts`).
+- **`src/routes/`**: SvelteKit routes (`+layout.svelte`, `+page.svelte`, `+layout.ts`). Enforce the project's chosen rendering mode:
+  - *CSR*: `export const ssr = false;` in root `+layout.ts`; never create server routes (`+page.server.ts` or `+server.ts`).
+  - *SSG*: `export const prerender = true;` in root `+layout.ts`; no dynamic runtime server routes.
+  - *SSR / Hybrid*: `+page.server.ts`, `+layout.server.ts`, and `+server.ts` are permitted for server data loading and BFF handlers; guard browser-only APIs (`window`, `localStorage`) against server execution.
 - **`src/lib/components/`**: Reusable Svelte 5 components. Must use modern Runes exclusively (`$props`, `$state`, `$derived`, `$effect`, `onclick`). Focuses on presentation, user events, and scoped styling.
 - **`src/lib/helpers/`**: Reactive state modules encapsulated in `.svelte.ts` files, client stores, and pure client utility functions.
 - **`src/lib/api.ts`**: The single transport gateway for all HTTP calls. Handles authentication headers, 401 token refresh deduplication, and maps HTTP error statuses to typed `ApiError` instances.
@@ -74,7 +77,7 @@ User actions flow through strictly segregated layers in one direction:
 | Area | Strictly Required (DO) | Invariant Violation (DON'T) |
 | :--- | :--- | :--- |
 | **Reactivity Syntax** | Use Svelte 5 runes (`$props`, `$state`, `$derived`). | **Never** generate legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`). |
-| **Render Mode** | Pure CSR (`ssr = false` in root `+layout.ts`). | **Never** create server routes (`+page.server.ts` or `+server.ts`). |
+| **Render Mode** | Ask user first (CSR, SSR, SSG, or Hybrid) with recommendation and pros/cons; enforce the chosen mode consistently. | **Never** assume a render mode without asking, mix server routes into CSR/SSG apps, or call unguarded `window`/`localStorage` during SSR. |
 | **Component Styling** | Colocate utility classes in components or scoped `<style>`. | **Never** use `@layer components` or global `@apply` for feature styling. |
 | **API Transport** | Call backend endpoints via centralized `request<T>()`. | **Never** invoke raw `fetch()` directly in UI components. |
 | **E2E Testing** | Intercept 100% of network calls with Playwright mock fixtures. | **Never** allow E2E tests to egress to a live backend API. |

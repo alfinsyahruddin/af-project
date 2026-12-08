@@ -63,11 +63,11 @@ The [`backend Dockerfile`](../templates/backend/Dockerfile) builds with `--locke
 Both `backend/` and `frontend/` ship a `.dockerignore` (from the templates) so host `target/`, `node_modules/`, `build/` and `.env` files never enter the build context.
 
 ### Frontend Dockerfile (`frontend/Dockerfile`)
-The [`frontend Dockerfile`](../templates/frontend/Dockerfile) builds static SPA assets with Bun and serves them from Nginx.
+For **CSR** and **SSG**, the [`frontend Dockerfile`](../templates/frontend/Dockerfile) builds static assets with Bun and serves them from Nginx. For **SSR** or **Hybrid**, replace the Nginx runner stage with a Node or Bun runtime stage running the built server entrypoint (e.g., `node build`) and omit `nginx.conf`.
 
-### Frontend Nginx Configuration (`frontend/nginx.conf`)
-The [`nginx.conf`](../templates/frontend/nginx.conf) provides the SPA fallback, caches content-hashed `/_app/immutable/` files for a year, and serves `index.html` with `Cache-Control: no-cache` so deploys are picked up immediately.
+### Frontend Nginx Configuration (`frontend/nginx.conf`, CSR/SSG only)
+The [`nginx.conf`](../templates/frontend/nginx.conf) provides the SPA fallback (for CSR), caches content-hashed `/_app/immutable/` files for a year, and serves `index.html` with `Cache-Control: no-cache` so deploys are picked up immediately.
 
-### SvelteKit 3 Static Adapter (`frontend/vite.config.ts`)
+### SvelteKit 3 Adapter (`frontend/vite.config.ts`)
 
-Configure `@sveltejs/adapter-static` through the `sveltekit()` plugin in [`vite.config.ts`](../templates/frontend/vite.config.ts) to emit the SPA into `build/` with an `index.html` fallback. SvelteKit 3 reads this project configuration from the Vite plugin instead of `svelte.config.js`.
+Configure the adapter matching the user-chosen rendering mode through the `sveltekit()` plugin in [`vite.config.ts`](../templates/frontend/vite.config.ts) (`@sveltejs/adapter-static` with `fallback: 'index.html'` for CSR, `@sveltejs/adapter-static` for SSG, or `@sveltejs/adapter-node` for SSR/Hybrid). SvelteKit 3 reads this project configuration from the Vite plugin instead of `svelte.config.js`.

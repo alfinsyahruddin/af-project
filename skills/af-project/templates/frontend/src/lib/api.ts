@@ -25,7 +25,7 @@ export function handleAuthFailure(): void {
 	}
 }
 
-export function attemptTokenRefresh(): Promise<string | null> {
+export function attemptTokenRefresh(fetchFn: typeof fetch = fetch): Promise<string | null> {
 	// Concurrent 401s share one in-flight refresh instead of racing rotations.
 	if (refreshPromise) return refreshPromise;
 
@@ -37,7 +37,7 @@ export function attemptTokenRefresh(): Promise<string | null> {
 
 	refreshPromise = (async () => {
 		try {
-			const res = await fetch(`${BASE_URL}/api/users/refresh`, {
+			const res = await fetchFn(`${BASE_URL}/api/users/refresh`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 				body: JSON.stringify({ refresh_token: refreshToken })
@@ -84,12 +84,13 @@ export async function request<T>(
 	path: string,
 	init?: RequestInit,
 	token?: string,
-	retryOnAuth = true
+	retryOnAuth = true,
+	fetchFn: typeof fetch = fetch
 ): Promise<T> {
 	const authToken =
 		token ?? (typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null);
 
-	const res = await fetch(`${BASE_URL}${path}`, {
+	const res = await fetchFn(`${BASE_URL}${path}`, {
 		...init,
 		headers: buildHeaders(init, authToken)
 	});
@@ -105,8 +106,8 @@ export async function request<T>(
 	const failed = !res.ok || !envelope || status >= 400;
 
 	if (failed && (res.status === 401 || status === 401) && retryOnAuth && !AUTH_PATHS.has(path)) {
-		const newToken = await attemptTokenRefresh();
-		if (newToken) return request<T>(path, init, newToken, false);
+		const newToken = await attemptTokenRefresh(fetchFn);
+		if (newToken) return request<T>(path, init, newToken, false, fetchFn);
 	}
 
 	if (!envelope) {

@@ -8,10 +8,24 @@ These optional components provide client-side authentication handling, reactive 
 
 The client session state and authentication lifecycle starter implementation is [`auth.svelte.ts`](../../templates/frontend/src/lib/helpers/auth.svelte.ts). It manages token storage, current user session state, and automatic logout handling via `#lib/api.js`.
 
-Client-side route protection can be placed in [`+layout.ts`](../../templates/frontend/src/routes/dashboard/+layout.ts) to prevent unauthenticated users from seeing protected views.
+Client-side route protection for **CSR** (or **Hybrid** routes with `export const ssr = false;`) can be placed in [`+layout.ts`](../../templates/frontend/src/routes/dashboard/+layout.ts) to prevent unauthenticated users from seeing protected views.
+
+For **SSR** routes, avoid reading `localStorage` in `+layout.ts` (it is unavailable on the server and will always redirect). Instead, verify an `HttpOnly` session cookie in `src/routes/dashboard/+layout.server.ts`:
+
+```ts
+import { redirect } from '@sveltejs/kit';
+import type { LayoutServerLoad } from './$types';
+
+export const load: LayoutServerLoad = ({ cookies }) => {
+	const token = cookies.get('auth_token');
+	if (!token) {
+		redirect(302, '/login');
+	}
+};
+```
 
 > [!NOTE]
-> Client navigation guards improve UX by avoiding blank screen flashes; the backend must independently authenticate and authorize every API request.
+> Route guards improve UX and reduce flash; the backend must still independently authenticate and authorize every API request.
 
 ---
 

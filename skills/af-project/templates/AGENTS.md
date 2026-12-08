@@ -25,7 +25,7 @@ Welcome to <Project Name>. This document establishes the core architectural prin
 2. **Unified API Envelope**: Every endpoint returns `AppResponse<T>` via `.json()` or `.json_data()`. Never return raw ad-hoc JSON.
 3. **No Unwraps in Production**: Use `Result<T, AppError>` and `?` error propagation exclusively.
 4. **Svelte 5 Runes Only**: Strictly use `$props`, `$state`, `$derived`, and `$effect`. No legacy Svelte 3/4 syntax.
-5. **CSR Only**: Set `export const ssr = false;` in root `+layout.ts`. Never create server routes.
+5. **Frontend Render Mode (<CSR | SSR | SSG | Hybrid>)**: Follow the chosen rendering mode (CSR: `export const ssr = false;` in root `+layout.ts` with `@sveltejs/adapter-static` and no server routes; SSG: `export const prerender = true;` with `@sveltejs/adapter-static`; SSR/Hybrid: `@sveltejs/adapter-node` and guard browser-only APIs against server execution).
 6. **Zero-Egress E2E**: Playwright tests must mock all API endpoints and run against the frontend dev server only.
 7. **Commit Message Style**: When a commit is authorized, use concise natural language. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline commit messages with dashed list details are explicitly intended for multi-part changes. This style guidance does not authorize creating a commit.
 8. **Append-Only Migrations**: Never modify or reorder migrations that have already run. Always create a new sequential file under `backend/migrations/`.

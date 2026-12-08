@@ -67,7 +67,7 @@ Inspect every changed line against the AF-Project golden standards:
 
 #### Frontend (SvelteKit / Svelte 5):
 - **Svelte 5 Runes Only**: Reject legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`). Require `$props()`, `$state()`, `$derived()`, and `$effect()`.
-- **Pure CSR Mode**: Verify `export const ssr = false;` in the root `+layout.ts`. Never allow server routes (`+page.server.ts` or `+server.ts`).
+- **Rendering Mode Consistency**: Verify the codebase matches the project's chosen rendering mode (CSR, SSR, SSG, or Hybrid) documented in `AGENTS.md`/`README.md`. For CSR (`ssr = false`) or SSG (`prerender = true`), reject server routes (`+page.server.ts` or `+server.ts`). For SSR or Hybrid, verify browser-only APIs (`window`, `document`, `localStorage`) are safely guarded against server execution.
 - **Zero-Egress E2E Tests**: Playwright tests must mock all API calls; no live network egress during browser journeys.
 - **Styling Cleanliness**: Reject Tailwind `@layer components` or global `@apply` abstractions for feature- or page-specific styling.
 
@@ -159,7 +159,7 @@ The report must be rendered using the enterprise design template located at:
 | Severity | Color & Accent | Definition |
 | :--- | :--- | :--- |
 | **`CRITICAL`** | Crimson / Red (`#EF4444`) | Production panic/unwrap, SQL injection, hardcoded credential, broken layer segregation, data corruption, build-breaking error. |
-| **`HIGH`** | Orange (`#F97316`) | Concurrency race condition, legacy Svelte syntax, server route in CSR mode, missing error mapping, E2E test making unmocked live egress. |
+| **`HIGH`** | Orange (`#F97316`) | Concurrency race condition, legacy Svelte syntax, server route in CSR/SSG mode, unguarded browser API in SSR mode, missing error mapping, E2E test making unmocked live egress. |
 | **`MEDIUM`** | Warm Amber (`#F59E0B`) | Missing unit test coverage, Tailwind `@layer components` for feature styling, magic numbers, missing validation. |
 | **`LOW`** | Emerald / Green (`#22C55E`) | Naming convention inconsistency, minor formatting, leftover debug prints. |
 
@@ -208,7 +208,7 @@ flowchart TD
    - Run `git diff` for the scoped target. Do not inspect files outside the diff.
    - Run `git config user.name` to fetch the current git user name for the Reviewer field (`{{REVIEWER_NAME}}`).
    - Format the current timestamp strictly as `Sun, 1 Jun 2026 18.30 WIB` (dot separator for time, local timezone like `WIB`).
-3. **Inspect ONLY Diff against AF-Project Standards**: Check for layer segregation, production unwraps, API envelope, Svelte 5 runes, CSR mode, E2E egress, migrations, and security.
+3. **Inspect ONLY Diff against AF-Project Standards**: Check for layer segregation, production unwraps, API envelope, Svelte 5 runes, rendering mode conformance, E2E egress, migrations, and security.
 4. **Evaluate Findings & Classify Severity**: Group and rank findings as CRITICAL, HIGH, MEDIUM, or LOW.
 5. **Generate HTML Report**:
    - Slugify the branch or commit name.

@@ -32,8 +32,11 @@ Encapsulate HTTP requests through the centralized transport in [`src/lib/api.ts`
 import { request } from '#lib/api.js';
 import type { AppSettings, UpdateAppSettingsInput } from '#lib/types/settings.js';
 
-export async function fetchSettings(): Promise<AppSettings> {
-	return request<AppSettings>('/api/settings');
+export async function fetchSettings(
+	fetchFn: typeof fetch = fetch,
+	token?: string
+): Promise<AppSettings> {
+	return request<AppSettings>('/api/settings', undefined, token, true, fetchFn);
 }
 
 export async function updateSettings(input: UpdateAppSettingsInput): Promise<AppSettings> {
@@ -218,9 +221,9 @@ Implement the UI with Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`)
 
 ---
 
-## 5. Client Route Page (`src/routes/settings/+page.svelte`)
+## 5. Route Page (`src/routes/settings/+page.svelte`)
 
-Mount the feature in a client route page and trigger the initial load:
+Mount the feature in a route page. In **CSR** (or a **Hybrid** route with `ssr = false`), trigger the initial load in `onMount`:
 
 ```svelte
 <script lang="ts">
@@ -263,6 +266,48 @@ Mount the feature in a client route page and trigger the initial load:
 		/>
 	{/if}
 </main>
+```
+
+### SSR / Hybrid Server Load Variant (`src/routes/settings/+page.server.ts`)
+
+When the project uses **SSR** (or an SSR-enabled route in **Hybrid** mode), load initial data on the server using SvelteKit's `fetch` and forward the session cookie/token so the HTML renders with data immediately:
+
+```ts
+// src/routes/settings/+page.server.ts
+import { fetchSettings } from '#lib/api/settings.js';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = async ({ fetch, cookies }) => {
+	const token = cookies.get('auth_token');
+	const settings = await fetchSettings(fetch, token);
+	return { settings };
+};
+```
+
+Then pass `data.settings` directly via `$props()` (avoiding module-level singleton mutations during SSR) and refresh server data with `invalidateAll()` after saving:
+
+```svelte
+<script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import SettingsCard from '#lib/components/SettingsCard.svelte';
+	import { settingsState } from '#lib/helpers/settings.svelte.js';
+	import type { UpdateAppSettingsInput } from '#lib/types/settings.js';
+	import type { PageData } from './$types';
+
+	let { data }: { data: PageData } = $props();
+
+	async function handleSave(updated: UpdateAppSettingsInput) {
+		if (await settingsState.save(updated)) {
+			await invalidateAll();
+		}
+	}
+</script>
+
+<SettingsCard
+	settings={data.settings}
+	isSaving={settingsState.isSaving}
+	onSave={(updated: UpdateAppSettingsInput) => void handleSave(updated)}
+/>
 ```
 
 ---

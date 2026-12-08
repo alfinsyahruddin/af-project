@@ -23,7 +23,7 @@
 			Svelte 5 + Bun + Tailwind v4
 		</h1>
 		<p class="mt-4 max-w-lg text-lg text-(--fg-muted)">
-			Single-Page Application powered by pure CSR mode, Runes, and typed API client transport.
+			SvelteKit web application powered by Svelte 5 Runes and typed API client transport.
 		</p>
 		<div class="mt-8 flex gap-4">
 			<button

@@ -11,7 +11,7 @@ Use this guide when initiating a new personal project or setting up a new reposi
 
 Define and document these 5 fundamental requirements:
 1. **Core Purpose**: One clear sentence stating the problem this software solves.
-2. **Target Platform**: Target runtime (e.g., Web SPA + REST API, Mobile app, CLI tool).
+2. **Target Platform & Frontend Rendering Mode**: Target runtime (e.g., Web + REST API, Desktop, Mobile app, CLI tool). When building a web frontend, **ALWAYS ask the user** whether they want **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid**, **suggest the most suitable option** for their use case, and **present the pros and cons** of each mode (see [Frontend Rendering Mode Selection](frontend/foundations.md#rendering-mode-selection)) before scaffolding.
 3. **First Vertical Slice**: The minimal end-to-end user journey that delivers tangible value (e.g., "User loads settings, modifies notification preference, and persists to database").
 4. **Data & Integration Boundaries**: Required database models, persistent storage, third-party APIs, and external authentication providers.
 5. **Names & Identifiers**: Distinct crate names, package identifiers, and repository names.
@@ -66,23 +66,29 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
 5. Create initial baseline migration in `backend/migrations/202601010001_initial_schema.sql`.
 
 ### Phase 3: Frontend Scaffolding
-1. Scaffold `frontend/` as a SvelteKit single-page app with Bun:
+1. Confirm the user's chosen frontend rendering mode (**CSR**, **SSR**, **SSG**, or **Hybrid**) after presenting the recommendation and pros/cons. Then scaffold `frontend/` with Bun:
    ```sh
    bunx sv@latest create frontend --template minimal --types ts \
      --add prettier eslint vitest="usages:unit" playwright="demo:no" --install bun
    ```
-   Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`).
-2. Configure pure Client-Side Single-Page Application (CSR) mode:
-   - In `frontend/src/routes/+layout.ts`:
-     ```ts
-     export const ssr = false;
-     export const prerender = false;
-     ```
-   - Install the Kit 3 static adapter:
-     ```sh
-     bun add --cwd frontend -d @sveltejs/adapter-static@^4
-     ```
-   - Configure the adapter and Tailwind in `frontend/vite.config.ts` (starter configuration available in [`templates/frontend/vite.config.ts`](../templates/frontend/vite.config.ts)).
+   Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files (adapting the adapter, `+layout.ts`, and `Dockerfile` if SSR, SSG, or Hybrid was chosen) and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`).
+2. Configure the chosen rendering mode:
+   - **CSR (Single-Page Application)**:
+     - In `frontend/src/routes/+layout.ts`:
+       ```ts
+       export const ssr = false;
+       export const prerender = false;
+       ```
+     - Install `@sveltejs/adapter-static@^4` (`bun add --cwd frontend -d @sveltejs/adapter-static@^4`) and configure `adapter({ fallback: 'index.html' })` and Tailwind in `frontend/vite.config.ts` (starter configuration in [`templates/frontend/vite.config.ts`](../templates/frontend/vite.config.ts)).
+   - **SSG (Prerendered Static Site)**:
+     - In `frontend/src/routes/+layout.ts`:
+       ```ts
+       export const prerender = true;
+       ```
+     - Install `@sveltejs/adapter-static@^4` (`bun add --cwd frontend -d @sveltejs/adapter-static@^4`) and configure `adapter()` in `frontend/vite.config.ts`.
+   - **SSR (Server-Side Rendering) or Hybrid**:
+     - Keep SSR enabled (SvelteKit default `ssr = true`). For **Hybrid**, override `export const prerender = true;` or `export const ssr = false;` only on the specific routes/layouts that need static prerendering or client-only rendering.
+     - Install a server adapter such as `@sveltejs/adapter-node` (`bun add --cwd frontend -d @sveltejs/adapter-node`) instead of `adapter-static`, configure it in `frontend/vite.config.ts`, and update `frontend/Dockerfile` to run the Node/Bun server instead of Nginx static serving.
 3. Install Tailwind CSS v4 and iconography:
    ```sh
    bun add --cwd frontend -d @tailwindcss/vite tailwindcss

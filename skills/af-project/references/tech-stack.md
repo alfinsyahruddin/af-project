@@ -31,8 +31,8 @@ These conventions define the standard defaults when building a new Rust backend 
 
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
-| **Web Framework** | SvelteKit 3, Svelte 5, TypeScript | Single-Page Application (CSR only, `ssr = false`) | High performance, fine-grained reactivity with Runes |
-| **Static SPA Adapter** | `@sveltejs/adapter-static` (`fallback: 'index.html'`) | Production SPA asset build served by Nginx Alpine | Emits pure static HTML/CSS/JS without Node.js server overhead |
+| **Web Framework** | SvelteKit 3, Svelte 5, TypeScript | Rendering mode chosen with user (**CSR**, **SSR**, **SSG**, or **Hybrid**) | High performance, fine-grained reactivity with Runes, and flexible per-project or per-route rendering |
+| **SvelteKit Adapter** | `@sveltejs/adapter-static` (CSR/SSG) or `@sveltejs/adapter-node` (SSR/Hybrid) | Static builds served by Nginx/CDN (CSR/SSG) or Node/Bun runtime server (SSR/Hybrid) | Matches deployment complexity to the chosen rendering mode |
 | **Package Manager** | Bun | Fast package management, script runner, and lockfile provider | Sub-second dependency installation and fast execution |
 | **CSS & Design Tokens** | Tailwind CSS v4 (`@tailwindcss/vite`) | Utility classes styled with CSS variables and custom `@theme` design tokens | Zero-runtime CSS with modern cascade layers |
 | **Iconography** | `unplugin-icons` + `@iconify-json/lucide` | Lucide icons compiled to Svelte components at build time (`import IconSun from '~icons/lucide/sun'`) | Only used icons are bundled; zero runtime fetches (no third-party egress) |
@@ -82,7 +82,7 @@ These conventions define the standard defaults when building a 100% Apple-native
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
 | **Local Orchestration** | Docker Compose (`docker-compose.yml` in root) | Local backing services (PostgreSQL, optional Redis) and full-stack testing | Reproducible local environment matching production |
-| **Containerization** | Multi-stage Dockerfiles | Rust release compilation (Alpine) and Bun static build to Nginx Alpine SPA | Minimal runtime image sizes without build tools |
+| **Containerization** | Multi-stage Dockerfiles | Rust release compilation (Alpine), and Bun build to Nginx Alpine (CSR/SSG) or server runtime (SSR/Hybrid) | Minimal runtime image sizes without build tools |
 | **Configuration** | Service-specific dual `.env` templates | Distinct host (`.env.example`) and container (`.env.docker.example`) in `backend/` and `frontend/` | Clear separation of host localhost vs container network |
 
 ---

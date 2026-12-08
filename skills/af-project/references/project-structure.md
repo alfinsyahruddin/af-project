@@ -34,7 +34,7 @@ The standard repository layout for a Rust/Actix API and SvelteKit web applicatio
 │   ├── .env.example              # Host development environment template
 │   └── .env.docker.example       # Docker container environment template
 │
-├── frontend/                     # SvelteKit 3 single-page web client (Svelte 5, Bun, Tailwind v4)
+├── frontend/                     # SvelteKit 3 web client (Svelte 5, Bun, Tailwind v4; CSR/SSR/SSG/Hybrid)
 │   ├── src/
 │   │   ├── app.css               # Tailwind CSS v4 design tokens and CSS variables
 │   │   ├── app.html              # Shell HTML template
@@ -44,7 +44,7 @@ The standard repository layout for a Rust/Actix API and SvelteKit web applicatio
 │   │   │   ├── types.ts          # Frontend domain interfaces and type definitions
 │   │   │   ├── components/       # Svelte 5 UI components (shared, layout, and feature-specific)
 │   │   │   └── helpers/          # Client utilities, reactive state modules (.svelte.ts)
-│   │   └── routes/               # CSR client routes (+layout.svelte, +layout.ts, +page.svelte)
+│   │   └── routes/               # SvelteKit routes (+layout.svelte, +layout.ts; +page.server.ts/+server.ts only for SSR/Hybrid)
 │   ├── tests/
 │   │   ├── unit/                 # Vitest unit and component tests
 │   │   └── e2e/                  # Playwright browser end-to-end user journey tests
@@ -52,9 +52,9 @@ The standard repository layout for a Rust/Actix API and SvelteKit web applicatio
 │   ├── vitest.config.ts          # Kit 3 component tests with JSDOM
 │   ├── playwright.config.ts      # Playwright test configuration
 │   ├── tsconfig.json             # TypeScript configuration extending $app/tsconfig
-│   ├── vite.config.ts            # Kit 3 adapter, preprocessing, Tailwind, and environment config
-│   ├── nginx.conf                # Nginx Alpine SPA routing fallback and cache rules
-│   ├── Dockerfile                # Multi-stage container build (Bun -> Nginx Alpine SPA)
+│   ├── vite.config.ts            # Kit 3 adapter (static or node), preprocessing, Tailwind, and environment config
+│   ├── nginx.conf                # Nginx Alpine routing & cache rules (CSR/SSG static mode only)
+│   ├── Dockerfile                # Multi-stage build (Bun -> Nginx Alpine for CSR/SSG, or Node/Bun runtime for SSR/Hybrid)
 │   ├── .dockerignore             # Docker build context exclusion list
 │   ├── .env.example              # Host development environment template
 │   └── .env.docker.example       # Container build environment template
@@ -187,8 +187,8 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Client HTTP Transport** | `frontend/src/lib/api.ts` | Centralized typed wrapper around `fetch()` with auto-refresh deduplication. |
 | **Client Navigation Route** | `frontend/src/routes/` | Page layout and view rendering. |
 | **Browser E2E Test** | `frontend/tests/e2e/` | Playwright journey test with 100% mocked API calls. |
-| **SPA Fallback Server Conf** | `frontend/nginx.conf` | Alpine Nginx config routing client paths to `index.html`. |
-| **Static Adapter Config** | `frontend/vite.config.ts` | Passes `@sveltejs/adapter-static` with fallback `index.html` to `sveltekit()`. |
+| **Static Server Conf (CSR/SSG)** | `frontend/nginx.conf` | Alpine Nginx config routing client paths to `index.html` (CSR) or static pages (SSG). |
+| **Adapter Config** | `frontend/vite.config.ts` | Passes `@sveltejs/adapter-static` (CSR/SSG) or `@sveltejs/adapter-node` (SSR/Hybrid) to `sveltekit()`. |
 | **Tailwind & Vite Setup** | `frontend/vite.config.ts` | Configures `@tailwindcss/vite` and `envPrefix: ['VITE_', 'PUBLIC_']`. |
 | **Desktop Domain Rule / Math** | `crates/<app>-core/src/rules/` | Pure function; zero I/O or external dependencies. |
 | **Desktop Core State Machine** | `crates/<app>-core/src/engine/` | Deterministic state transitions and invariant checks. |
@@ -233,7 +233,7 @@ Rules:
 ## 3. Placement Guardrails
 
 > [!WARNING]
-> - **No Server Routes in Frontend**: The frontend is strictly a Single-Page Application (`ssr = false`). Never create `+page.server.ts` or `+server.ts` files in `frontend/src/routes/`.
+> - **Respect Chosen Frontend Render Mode**: Always ask the user to choose CSR, SSR, SSG, or Hybrid before scaffolding. In **CSR** (`ssr = false`) or **SSG** (`prerender = true`), never create `+page.server.ts` or `+server.ts` files in `frontend/src/routes/`. In **SSR** or **Hybrid**, server routes are permitted and browser-only globals (`window`, `localStorage`) must be guarded.
 > - **No SQL in Services**: Services must never execute raw SQL or know about database drivers. Database calls must always go through `repositories/`.
 > - **No Business Rules in Routes**: Handlers must only deserialize parameters, call a service method, and map the result to `AppResponse<T>`.
 > - **No UI or Storage in Core**: `<app>-core` must never import GPUI, storage, clocks, random generators, or filesystem APIs.
