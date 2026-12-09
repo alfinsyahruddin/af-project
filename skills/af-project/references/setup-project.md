@@ -149,7 +149,7 @@ Phase 5: Baseline Verification ◄── Phase 4: SwiftData Models & App ◄─�
 ### Phase 1: Project Root & Manifests
 1. Initialize the git repository and Xcode project with a minimum deployment target of macOS 26 (Tahoe) (`MACOSX_DEPLOYMENT_TARGET = 26.0`).
 2. Configure `.gitignore` for macOS/Xcode (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
-3. Create `README.md` and `AGENTS.md` detailing Apple-native invariants and natural language commit style.
+3. Generate the app logo and create `README.md` (with the rounded logo) and `AGENTS.md` detailing Apple-native invariants and natural language commit style — see [App Logo & README Branding (macOS & Desktop)](#4-app-logo--readme-branding-macos--desktop).
 
 ### Phase 2: Directory Architecture
 Establish the standard layer segregation under `<AppName>/`:
@@ -188,3 +188,30 @@ xcodebuild \
   -destination 'platform=macOS' \
   build
 ```
+
+---
+
+## 4. App Logo & README Branding (macOS & Desktop)
+
+When setting up a **macOS (Apple-native)** or **Desktop (GPUI)** project, generate an app logo following these rules:
+
+1. **Follow the Reference Style**: Use [`assets/logo-style-reference.jpg`](../assets/logo-style-reference.jpg) as the visual style reference:
+   - Square `1:1` app-icon composition with generous outer padding.
+   - Minimalist, bold rounded-stroke flat vector/line-art icon with solid accent fills in a cohesive darker contrast tone on a warm, vibrant solid/subtle-gradient background.
+2. **Use a Different Icon & Confirm with the User**:
+   - Do **not** reuse the rooster/chicken icon from the reference image.
+   - Propose a distinct icon/subject that fits the project's domain (and optionally confirm the color palette), and **confirm with the user** before generating the final logo.
+3. **Export Two Variants**:
+   - **Full-bleed square icon** (no pre-baked transparent corners) for the native app bundle:
+     - *macOS*: Populate `AppIcon` in `<AppName>/Assets.xcassets/AppIcon.appiconset/` (macOS applies the squircle mask automatically).
+     - *Desktop (GPUI)*: Save/convert into `assets/icons/` (`app.icns`, `app.ico`, `app-256.png`) per [Desktop Packaging](desktop/packaging.md).
+   - **Rounded-corner `README.md` logo**: Export a squircle/rounded-corner PNG with transparent outer corners (e.g., ~22% corner radius, saved to `resources/logo-rounded.png` or `assets/logo-rounded.png`) so it renders rounded on GitHub (GitHub strips inline CSS `border-radius` attributes).
+4. **Add the Rounded Logo to `README.md`**:
+   Place the rounded logo centered at the top of the root `README.md`:
+   ```html
+   <div align="center">
+
+   <img src="./resources/logo-rounded.png" alt="<Project Name> Logo" width="88" height="88" />
+
+   # <Project Name>
+   ```

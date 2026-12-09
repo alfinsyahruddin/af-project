@@ -15,7 +15,9 @@ Every project must maintain a root `README.md` based on the starter template in 
 The root `README.md` begins with a centered branding and preview block followed by detailed overview, features, tech stack, and setup instructions:
 
 1. **Centered Header Block (`<div align="center">`)**:
-   - **Theme-aware Logo**: `<picture>` block specifying dark mode (`./frontend/static/logo-dark.svg`) and light mode (`./frontend/static/logo-light.svg`) with `height="36"`.
+   - **Theme-aware Logo (Web)** or **Rounded App Logo (macOS & Desktop)**:
+     - *Web*: `<picture>` block specifying dark mode (`./frontend/static/logo-dark.svg`) and light mode (`./frontend/static/logo-light.svg`) with `height="36"`.
+     - *macOS & Desktop*: Pre-rounded app logo (`<img src="./resources/logo-rounded.png" alt="<Project Name> Logo" width="88" height="88" />`) generated per [App Logo & README Branding](setup-project.md#4-app-logo--readme-branding-macos--desktop) (rounded corners baked into the transparent-background PNG so they render on GitHub).
    - **App Name**: App / Project Name
    - **Tagline**: Single bold sentence defining core purpose and problem solved.
    - **Badges**: Centered badges in `<p align="center">` highlighting key tech stack (Rust, Svelte 5) and primary data or third-party service providers.
