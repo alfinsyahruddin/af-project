@@ -4,7 +4,7 @@ description: Apply af-project conventions when creating or evolving Alfin's pers
 license: Viewing-Only
 metadata:
   author: Alfin Syahruddin
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # af-project
@@ -83,6 +83,7 @@ Find your current task and read only the relevant reference files:
 
 These rules govern how you operate when assisting in an AF-Project:
 
+- **Never auto-create a new branch**: NEVER automatically create or switch to a new Git branch while working on a task; ALWAYS work on the current branch unless explicitly instructed by the user.
 - **Ask the user about any unclear decision** before proceeding. Do not assume ambiguous requirements, architecture choices, or scope. A clarifying question is always cheaper than a wrong implementation.
 - **Confirm app logo icon before generating (macOS & Desktop)**: When setting up a macOS or Desktop project, generate an app logo in the style of [`assets/logo-style-reference.jpg`](assets/logo-style-reference.jpg) with a **different icon** tailored to the project. Always confirm the proposed icon/subject (and palette if changed) with the user first, then add a rounded-corner version to `README.md` ([references/setup-project.md](references/setup-project.md#4-app-logo--readme-branding-macos--desktop)).
 - **Always ask frontend rendering mode**: When starting, scaffolding, or changing the architecture of a web frontend, **ALWAYS ask the user** whether they want **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid**, **suggest the most suitable option** based on the project's purpose and constraints, and **explain the pros and cons** of each before generating frontend code ([references/frontend/foundations.md](references/frontend/foundations.md#rendering-mode-selection)).
