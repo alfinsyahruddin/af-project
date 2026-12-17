@@ -25,7 +25,7 @@ To preserve visual rhythm across the application, strictly adhere to this scale:
 | Radius | Usage | Examples |
 | :--- | :--- | :--- |
 | **`8pt`** | Inline status badges, small tag pills, micro indicators | `StatusBadge`, category tags |
-| **`10pt - 14pt`** | Input fields, search bars, tooltips, popover containers | Text inputs, dropdowns, floating chart tooltips |
+| **`10pt - 14pt`** | Input fields, search bars, tooltips, tray containers | Text inputs, dropdowns, floating chart tooltips |
 | **`16pt`** | Primary content cards, dashboard metric widgets | Stat cards, table cards, performance summary cards |
 | **`18pt - 24pt`** | Major section containers, modal sheets, dialog windows | Form containers, settings sheets, import wizards |
 
@@ -113,6 +113,6 @@ ContentUnavailableView(
 )
 ```
 
-### 4.4 Contextual Presentation: Popovers vs Sheets
-- **Popovers (`.popover`)**: Use for lightweight, inline tasks (e.g., quick price editor, profile switcher, date filter popover).
-- **Sheets & Modals (`.sheet`, `.alert`)**: Use for multi-step workflows, import wizards, or destructive confirmation dialogs (e.g., deleting a user profile).
+### 4.4 Contextual Presentation: Trays vs Sheets
+- **Trays (`...Tray`, `.overlay(alignment: .bottom)`)**: Compact bottom-anchored panels for lightweight tasks (e.g., `ValidatePinTray`, quick price editor, date filter). Use these instead of popovers, and support dismissal with **Escape**.
+- **Sheets (`...Sheet`, `.sheet`) & Alerts (`.alert`)**: Use for multi-step workflows, import wizards, or destructive confirmation dialogs (e.g., deleting a user profile).

@@ -10,7 +10,7 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 ┌────────────────────────────────────────────────────────────────────────┐
 │ Pages/ & Components/ (SwiftUI Views on @MainActor)                     │
 │ ├─ Declarative layouts, NavigationSplitView, Liquid Glass (macOS 26)   │
-│ ├─ Interactive Tables, Apple Charts, context popovers & sheets         │
+│ ├─ Interactive Tables, Apple Charts, bottom trays & sheets         │
 │ └─ Zero business calculation formulas; triggers actions & reads state  │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
@@ -20,7 +20,7 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 │ Services/        │     │ Helpers/         │      │ Entities/        │
 │ ├─ HttpClient    │     │ ├─ Math engines  │      │ ├─ SwiftData     │
 │ ├─ API Adapters  │     │ ├─ Formatters    │      │ │  @Model final  │
-│ └─ URLSession    │     │ └─ Comparators   │      │ └─ profileId UUID│
+│ └─ URLSession    │     │ └─ Comparators   │      │ └─ @Model        │
 └──────────────────┘     └──────────────────┘      └──────────────────┘
 ```
 
@@ -33,8 +33,8 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 | **`Helpers/`** | Foundation | SwiftUI view hierarchies, direct database operations | Pure calculation functions, formatting (`FormatHelpers`), table comparators |
 | **`Classes/HttpClient/`** | Foundation, `Entities/`, `Enums/` | SwiftUI, direct database drivers | Reusable HTTP transport library (`HttpClientProtocol`, `URLSessionHttpClient`) |
 | **`Services/`** | Foundation, `Classes/HttpClient/`, `Entities/`, `Enums/` | SwiftUI view states, UI rendering | Domain business services and API orchestrators (classes only; consumes `HttpClientProtocol` and `ConfigProtocol`) |
-| **`Components/`** | SwiftUI, Foundation, `Helpers/`, `Entities/`, `Enums/` | Raw network calls, database mutation bypass | Reusable desktop controls, badges, table cells, popovers |
-| **`Pages/`** | SwiftUI, SwiftData, `Components/`, `Helpers/`, `Services/`, `Entities/`, `Enums/` | Heavy synchronous file/network I/O on `@MainActor` | Feature coordination, screen layout, user intent dispatch |
+| **`Components/`** | SwiftUI, Foundation, `Helpers/`, `Entities/`, `Enums/` | Raw network calls, database mutation bypass | Reusable desktop controls, badges, table cells (no `View` suffix) |
+| **`Pages/`** | SwiftUI, SwiftData, `Components/`, `Helpers/`, `Services/`, `Entities/`, `Enums/` | Heavy synchronous file/network I/O on `@MainActor` | Feature coordination, screen layout, user intent dispatch (`...Page`, `...Sheet`, `...Tray`) |
 
 ---
 
@@ -48,7 +48,8 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 | **HTTP Transport Location** | Place `HttpClientProtocol` and `URLSessionHttpClient` in `Classes/HttpClient/`; place domain API services in `Services/`. | **Never** place core HTTP client implementations inside `Services/` or call `URLSession.shared` in views. |
 | **Error Handling** | Return typed throwing errors or `Result<T, AppError>`; safely unwrap with `guard let` or `if let`. | **Never** call `!` (force unwrap) or `as!` (force cast) in production paths. |
 | **Thread Discipline** | Isolate UI views and view models to `@MainActor`. Offload heavy math or I/O to background tasks. | **Never** perform synchronous network calls or disk parsing on the UI thread. |
-| **SwiftData Safety** | Make `@Model` classes `final class` and partition with `profileId: UUID`. Keep `#Predicate` simple. | **Never** use complex nested methods or `isEmpty == false` inside `#Predicate`. |
+| **SwiftData Safety** | Make `@Model` classes `final class`. Add `profileId: UUID` only if the app has multiple profiles. Keep `#Predicate` simple. | **Never** use complex nested methods or `isEmpty == false` inside `#Predicate`. |
+| **View Naming** | Suffix screens `Page`, `.sheet` modals `Sheet`, bottom-anchored panels `Tray`. Name components by what they are (`TradesTable`). | **Never** suffix your own views with `View`. |
 | **Network Location** | Place all API calls and network logic in `Services/` behind `HttpClientProtocol`. | **Never** call `URLSession.shared.data(from:)` directly inside SwiftUI views. |
 | **Precision** | Double precision for prices/fees/averages, integer math for quantities/lots, formatted with `FormatHelpers`. | **Never** display raw floating-point numbers without `.monospacedDigit()` and formatting. |
 | **Testing** | Write tests using modern Apple Swift Testing (`import Testing`, `@Suite`, `@Test`). | **Never** write new test suites using legacy `XCTest`. |
@@ -58,7 +59,7 @@ This guide defines the architectural standards, layer responsibilities, SwiftDat
 
 ## 3. SwiftData Persistence & Model Invariants
 
-All persistence entities must reside under `Entities/` and follow strict multi-profile partitioning:
+All persistence entities must reside under `Entities/` and are `final class`. Models carry no `profileId` by default:
 
 ```swift
 import Foundation
@@ -66,8 +67,6 @@ import SwiftData
 
 @Model
 final class TradeEntry {
-    /// Multi-profile data isolation key
-    var profileId: UUID
     var id: UUID
     var stockCode: String
     var buyPrice: Double
@@ -82,7 +81,6 @@ final class TradeEntry {
     }
 
     init(
-        profileId: UUID,
         id: UUID = UUID(),
         stockCode: String,
         buyPrice: Double,
@@ -91,7 +89,6 @@ final class TradeEntry {
         date: Date = Date(),
         status: TradeStatus = .open
     ) {
-        self.profileId = profileId
         self.id = id
         self.stockCode = stockCode.uppercased()
         self.buyPrice = buyPrice
@@ -103,6 +100,10 @@ final class TradeEntry {
 }
 ```
 
+### Multi-Profile Partitioning (Opt-In)
+
+Only when the user confirms the app needs multiple profiles: add `var profileId: UUID` to each profile-owned model (and its `init`), filter every query on it, and cascade-delete those records when the profile is deleted.
+
 ### Safe SwiftData `#Predicate` Rules
 
 SwiftData predicates are translated into CoreData/SQLite SQL queries. Keep expressions simple:
@@ -110,10 +111,10 @@ SwiftData predicates are translated into CoreData/SQLite SQL queries. Keep expre
 ```swift
 // ✅ CORRECT: capture values (including enum raw values) outside the macro;
 // never hardcode raw-value literals ("OPEN" vs "open" silently matches nothing)
-let targetProfileId = activeProfile.id
+let targetStockCode = "BBCA"
 let openRaw = TradeStatus.open.rawValue
 let openPredicate = #Predicate<TradeEntry> { trade in
-    trade.profileId == targetProfileId && trade.statusRaw == openRaw
+    trade.stockCode == targetStockCode && trade.statusRaw == openRaw
 }
 
 // ❌ INCORRECT: Causes SwiftData predicate compiler crash or runtime crash

@@ -33,9 +33,9 @@ flowchart TD
 4. **Local-First & Data Privacy**:
    - All user data, configuration, and records remain strictly on the local machine unless explicit user-consented cloud sync is configured.
    - Zero unauthorized telemetry, tracking, or unexpected external network egress.
-5. **Multi-Profile Data Isolation**:
-   - All SwiftData entities and queries must be partitioned by an active `profileId: UUID`.
-   - Deleting a profile must cascade-delete all associated child records.
+5. **Multi-Profile Data Isolation (Opt-In)**:
+   - Do not add `profileId` by default. Ask the user whether the app needs multiple profiles.
+   - Only if it does, partition profile-owned entities and their queries by an active `profileId: UUID`, and cascade-delete those records when a profile is deleted.
 6. **Modern Apple Swift Testing Framework**:
    - Use Apple's modern Swift Testing framework exclusively (`import Testing`, `@Suite`, `@Test`).
    - Do not write new test suites using legacy `XCTest`.
@@ -76,11 +76,11 @@ flowchart TD
 │
 ├── <AppName>/                      # Main application target
 │   ├── <AppName>App.swift          # App entrypoint & SwiftData ModelContainer setup
-│   ├── ContentView.swift           # Root navigation (NavigationSplitView & sidebar)
+│   ├── ContentPage.swift           # Root navigation (NavigationSplitView & sidebar)
 │   ├── Assets.xcassets/            # AppIcon, AccentColor, and semantic asset catalogs
 │   │
 │   ├── Entities/                   # SwiftData @Model schema definitions & ALL data/DTO structs
-│   │   ├── Profile.swift           # User profile (multi-account data isolation)
+│   │   ├── Profile.swift           # User profile (only if the app has multiple profiles)
 │   │   ├── BaseResponse.swift      # API envelope (mirrors the backend BaseResponse)
 │   │   ├── FormData.swift          # Multipart request body
 │   │   └── <Entity>.swift          # Domain models & DTO structs (one type per file)
@@ -111,9 +111,11 @@ flowchart TD
 │   │   ├── StatusBadge.swift       # Inline status indicators & pills
 │   │   └── <CustomTable>.swift     # Multi-column sortable desktop data tables
 │   │
-│   └── Pages/                      # Feature views & modular screens
+│   └── Pages/                      # Feature pages & modular screens
 │       └── <Feature>/
-│           ├── <Feature>View.swift # Main feature view
+│           ├── <Feature>Page.swift # Main feature screen
+│           ├── <Name>Sheet.swift   # Modal sheets (.sheet)
+│           ├── <Name>Tray.swift    # Compact bottom-anchored panels
 │           ├── Components/         # Feature-specific subcomponents
 │           └── Helpers/            # Feature-specific aggregations & data models
 │

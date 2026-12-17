@@ -4,7 +4,7 @@ description: Apply af-project conventions when creating or evolving Alfin's pers
 license: Viewing-Only
 metadata:
   author: Alfin Syahruddin
-  version: "1.0.1"
+  version: "1.0.2"
 ---
 
 # af-project
@@ -14,7 +14,7 @@ Reusable architecture, workflow, and code guidelines for Alfin's personal projec
 > [!NOTE]
 > - **Backend & Web**: Rust/Actix API and SvelteKit (with rendering mode—CSR, SSR, SSG, or Hybrid—chosen with the user) represent the reference stack when building web services.
 > - **Native Desktop (Cross-Platform)**: Rust with GPUI (via GPUI Kit) in an acyclic 4-crate workspace (`core`, `app`, `storage`, `desktop`) represents the reference standard for cross-platform desktop applications.
-> - **Apple-Native macOS**: 100% Apple-native SwiftUI, SwiftData, Charts, and native frameworks for macOS 26+ (Tahoe) with strict Swift 6 mode, multi-profile isolation, and Services-based networking (`HttpClientProtocol` + `URLSessionHttpClient`).
+> - **Apple-Native macOS**: 100% Apple-native SwiftUI, SwiftData, Charts, and native frameworks for macOS 26+ (Tahoe) with strict Swift 6 mode, opt-in multi-profile isolation, and Services-based networking (`HttpClientProtocol` + `URLSessionHttpClient`).
 > - **Other platforms** (e.g. mobile, CLI tools, ML pipelines): Follow the shared rules (Setup, Documentation, Workflow) and the target platform's idiomatic design patterns.
 
 ---
@@ -40,7 +40,8 @@ When creating or modifying code under this guideline, agents and contributors mu
 8. **Explicit Frontend Rendering Mode (Web)**: Before scaffolding or architecting a web frontend, **ALWAYS ask the user** whether they want **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid**, **suggest the most suitable option** for the project, and **explain the pros and cons** of each. Once chosen, enforce that mode consistently (e.g., for CSR: `export const ssr = false;` in root `+layout.ts`, `@sveltejs/adapter-static`, and no `+page.server.ts` / `+server.ts`; for SSG: `export const prerender = true;` with `@sveltejs/adapter-static`; for SSR or Hybrid: use a server adapter such as `@sveltejs/adapter-node`, allow server routes where needed, and guard browser-only APIs like `window`/`localStorage`).
 9. **Zero-Egress E2E Tests (Web)**: Playwright browser tests run with only the frontend dev server. Every request is routed: API calls are served by mock fixtures, third-party requests (fonts, CDNs, icon APIs) are blocked, and tests fail on any unmocked or third-party request.
 10. **Apple macOS Networking Invariant**: Foundational HTTP transport (`HttpClientProtocol` and `URLSessionHttpClient`) strictly resides in `Classes/HttpClient/`. Domain API workflows and background sync services reside in `Services/` (e.g. `OrderBookService`) and inject `HttpClientProtocol`. Never make direct network calls in views.
-11. **SwiftData Multi-Profile Isolation**: All SwiftData entities must be `final class` and partitioned by active `profileId: UUID`. Deleting a profile cascade-deletes all associated child records. Predicates must remain simple and field-oriented.
+11. **SwiftData Models & Opt-In Profiles**: All SwiftData entities must be `final class`, and predicates must remain simple and field-oriented. Do **not** add `profileId` by default. When scaffolding, **ask the user** whether the app needs multiple profiles; only if yes, partition profile-owned entities by `profileId: UUID` and cascade-delete their records with the profile. In an existing project, follow what it already does.
+    - **SwiftUI View Naming**: Screens are suffixed `Page` (`HomePage`), `.sheet` modals `Sheet` (`LeaderboardSheet`), and compact bottom-anchored panels `Tray` (`ValidatePinTray`). Use a Tray or Sheet instead of a popover. Reusable components take no `View` suffix (`TradesTable`, `StatusBadge`).
 12. **Strict Struct, Enum, & Classes Placement (macOS)**: Place ALL data models, DTOs, and request/response structs in `Entities/` (one type per file). Place ALL domain states, status types, HTTP methods, and error enums (e.g. `AppNetworkError`, `HttpMethod`) in `Enums/` (one type per file). In large projects, these folders may be split into feature subfolders (e.g. `Entities/Products/`, `Entities/Profile/`); see [Feature Subfolders](references/project-structure.md#feature-subfolders-for-large-projects). Place core HTTP transport in `Classes/HttpClient/`. `Services/` contains only domain service classes and orchestrators. Write unit tests exclusively using Apple's modern Swift Testing framework (`import Testing`, `@Suite`, `@Test`).
 13. **Natural Language Commits**: When a commit is authorized, write a descriptive message. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline commit messages with dashed bullet points are explicitly intended for multi-part changes. Message style does not authorize creating a commit.
 14. **Append-Only Migrations**: Never modify or reorder migrations that have already been applied. Always create a new sequential file under `backend/migrations/` (e.g. `YYYYMMDDHHMM_description.sql`).

@@ -68,7 +68,7 @@ These conventions define the standard defaults when building a 100% Apple-native
 | :--- | :--- | :--- | :--- |
 | **Language & Concurrency** | Swift 6 (`.v6` language mode) | Core systems language with strict data-race safety | Thread-safety guaranteed at compile time via `Sendable` and actors |
 | **UI Framework** | SwiftUI (Native Desktop Controls) | Declarative UI for macOS 26+ (Tahoe) | Fluid 120Hz ProMotion animations, native window chrome, Liquid Glass |
-| **Data Persistence** | SwiftData (`@Model`) | Persistent relational storage on local SQLite | Lightweight declarative schemas, safe `#Predicate`, profile isolation |
+| **Data Persistence** | SwiftData (`@Model`) | Persistent relational storage on local SQLite | Lightweight declarative schemas, safe `#Predicate`, opt-in profile isolation |
 | **Data Visualizations** | Apple Charts (`import Charts`) | Realized P&L curves, bar charts, distribution grids | Hardware-accelerated native vector rendering with hover scrubbing |
 | **Network Client** | `HttpClientProtocol` + `URLSessionHttpClient` | External HTTP APIs and remote data synchronization | Clean async/await abstraction located strictly in `Services/` |
 | **Domain Precision** | Double prices/fees + integer lots | Financial calculations and trading metrics | Accurate weighted averages with `.monospacedDigit()` and `FormatHelpers` |

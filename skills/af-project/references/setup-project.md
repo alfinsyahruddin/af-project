@@ -174,9 +174,9 @@ mkdir -p <AppName>Tests
 6. Copy `run.sh`, `test.sh`, and `release.sh` from [`templates/macos/`](../templates/macos/) into the project root, replace `<AppName>`, and keep them executable (`chmod +x *.sh`).
 
 ### Phase 4: SwiftData Schema & App Entrypoint
-1. Define SwiftData `@Model final class` models in `<AppName>/Entities/` ensuring each entity includes `profileId: UUID`.
+1. Define SwiftData `@Model final class` models in `<AppName>/Entities/`. Ask the user whether the app needs multiple profiles; add `profileId: UUID` only if it does.
 2. Configure `<AppName>App.swift` with `.modelContainer(for: [...])`.
-3. Build root desktop navigation in `ContentView.swift` using `NavigationSplitView`.
+3. Build root desktop navigation in `ContentPage.swift` using `NavigationSplitView`.
 
 ### Phase 5: Baseline Verification
 Verify that the clean project builds and tests pass:

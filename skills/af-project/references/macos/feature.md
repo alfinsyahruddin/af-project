@@ -1,6 +1,6 @@
 # macOS Vertical Slice Feature
 
-This reference implementation demonstrates how to build a complete vertical slice through every layer of an Apple-native macOS application: from SwiftData persistence in `Entities/`, to pure domain math in `Helpers/`, network communication in `Services/`, desktop components in `Components/`, and reactive views in `Pages/`.
+This reference implementation demonstrates how to build a complete vertical slice through every layer of an Apple-native macOS application: from SwiftData persistence in `Entities/`, to pure domain math in `Helpers/`, network communication in `Services/`, desktop components in `Components/`, and reactive screens in `Pages/`.
 
 ---
 
@@ -27,7 +27,6 @@ import SwiftData
 
 @Model
 final class TradeEntry {
-    var profileId: UUID
     var id: UUID
     var stockCode: String
     var buyPrice: Double
@@ -42,7 +41,6 @@ final class TradeEntry {
     }
 
     init(
-        profileId: UUID,
         id: UUID = UUID(),
         stockCode: String,
         buyPrice: Double,
@@ -51,7 +49,6 @@ final class TradeEntry {
         date: Date = Date(),
         status: TradeStatus = .open
     ) {
-        self.profileId = profileId
         self.id = id
         self.stockCode = stockCode.uppercased()
         self.buyPrice = buyPrice
@@ -157,7 +154,7 @@ public final class TradeSyncService: Sendable {
 
 ---
 
-## 4. Desktop UI Component (`Components/TradesTableView.swift`)
+## 4. Desktop UI Component (`Components/TradesTable.swift`)
 
 A reusable desktop data table leveraging SwiftUI `Table`, `.monospacedDigit()`, and subtle hairline borders:
 
@@ -166,7 +163,7 @@ import SwiftUI
 
 // App-target views stay internal: `TradeEntry` is an internal @Model, and a public
 // view exposing it does not compile.
-struct TradesTableView: View {
+struct TradesTable: View {
     let trades: [TradeEntry]
     let onSelect: (TradeEntry) -> Void
 
@@ -220,26 +217,19 @@ struct TradesTableView: View {
 
 ---
 
-## 5. Feature View (`Pages/Home/HomeView.swift`)
+## 5. Feature Page (`Pages/Home/HomePage.swift`)
 
-The top-level screen coordinating SwiftData queries, popovers, and empty states:
+The top-level screen coordinating SwiftData queries, a bottom tray, and empty states:
 
 ```swift
 import SwiftUI
 import SwiftData
 
-struct HomeView: View {
+struct HomePage: View {
     @Environment(\.modelContext) private var modelContext
-    let profileId: UUID
 
-    @Query private var trades: [TradeEntry]
-    @State private var showingAddPopover = false
-
-    init(profileId: UUID) {
-        self.profileId = profileId
-        let filter = #Predicate<TradeEntry> { $0.profileId == profileId }
-        _trades = Query(filter: filter, sort: \.date, order: .reverse)
-    }
+    @Query(sort: \TradeEntry.date, order: .reverse) private var trades: [TradeEntry]
+    @State private var showingAddTray = false
 
     var body: some View {
         VStack(spacing: 16) {
@@ -250,16 +240,11 @@ struct HomeView: View {
                     .bold()
                 Spacer()
                 Button {
-                    showingAddPopover = true
+                    showingAddTray = true
                 } label: {
                     Label("New Trade", systemImage: "plus")
                 }
                 .buttonStyle(.glass) // Liquid Glass: macOS 26 deployment target
-                .popover(isPresented: $showingAddPopover) {
-                    TradeEntryFormPopover(profileId: profileId)
-                        .padding()
-                        .frame(width: 320)
-                }
             }
             .padding(.horizontal)
 
@@ -272,13 +257,22 @@ struct HomeView: View {
                 )
                 .frame(maxHeight: .infinity)
             } else {
-                TradesTableView(trades: trades) { selected in
+                TradesTable(trades: trades) { selected in
                     // Handle selection
                 }
             }
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            if showingAddTray {
+                TradeEntryFormTray(isPresented: $showingAddTray)
+                    .padding()
+                    .frame(width: 320)
+                    .glassEffect(in: .rect(cornerRadius: 20))
+                    .padding()
+            }
+        }
     }
 }
 ```

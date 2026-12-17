@@ -148,7 +148,7 @@ The standard repository layout for a 100% Apple-native macOS application (SwiftU
 │
 ├── <AppName>/                 # Main application target
 │   ├── <AppName>App.swift     # App entrypoint & SwiftData ModelContainer setup
-│   ├── ContentView.swift      # Root navigation (NavigationSplitView & sidebar)
+│   ├── ContentPage.swift      # Root navigation (NavigationSplitView & sidebar)
 │   ├── Assets.xcassets/       # AppIcon, AccentColor, and semantic asset catalogs
 │   │
 │   ├── Entities/              # SwiftData @Model schema definitions & ALL data/DTO structs
@@ -159,7 +159,7 @@ The standard repository layout for a 100% Apple-native macOS application (SwiftU
 │   │   └── Config/            # ConfigProtocol.swift
 │   ├── Services/              # Domain business services & API orchestrators (OrderBookService, no inline structs/enums)
 │   ├── Components/            # Reusable desktop UI controls, badges, and custom tables
-│   └── Pages/                 # Modular feature screens (<Feature>View, sub-Components, sub-Helpers)
+│   └── Pages/                 # Modular feature screens (<Feature>Page, Sheets, Trays, sub-Components, sub-Helpers)
 │
 └── <AppName>Tests/            # Swift Testing suite (@Suite, @Test)
 ```
@@ -208,7 +208,7 @@ When adding new files or features, use this lookup table to determine the exact 
 | **macOS HTTP Client Library** | `<AppName>/Classes/HttpClient/` | `HttpClientProtocol.swift` and `URLSessionHttpClient.swift`. |
 | **macOS Domain API Service** | `<AppName>/Services/` | Domain API services consuming `HttpClientProtocol` and `ConfigProtocol`. |
 | **macOS Reusable Control** | `<AppName>/Components/` | Desktop controls, badges (`StatusBadge`), and custom tables. |
-| **macOS Feature Screen** | `<AppName>/Pages/<Feature>/` | Screen view, subcomponents, and feature helpers. |
+| **macOS Feature Screen** | `<AppName>/Pages/<Feature>/` | `...Page`, `...Sheet`, `...Tray`, subcomponents, and feature helpers. |
 | **macOS Unit Test Suite** | `<AppName>Tests/` | Modern Apple Swift Testing suite (`@Suite`, `@Test`). |
 
 ### Feature Subfolders for Large Projects
@@ -218,7 +218,7 @@ Type-based folders stay flat while they are small. When a folder grows large (as
 | Stack | Folder | Example subfolders |
 | :--- | :--- | :--- |
 | macOS | `Entities/`, `Enums/` | `Entities/Products/ProductEntry.swift`, `Entities/Profile/ProfileEntity.swift`, `Enums/Trades/TradeStatus.swift` |
-| macOS | `Services/`, `Pages/` | `Services/Trading/OrderBookService.swift`, `Pages/Settings/Profile/ProfileSettingsView.swift` |
+| macOS | `Services/`, `Pages/` | `Services/Trading/OrderBookService.swift`, `Pages/Settings/Profile/ProfileSettingsPage.swift` |
 | Backend | `src/entities/`, `src/services/` | `src/entities/products/product_dto.rs` with `src/entities/products/mod.rs` declaring the files |
 | Frontend | `src/lib/components/` | `src/lib/components/products/ProductCard.svelte`, `src/lib/components/profile/AvatarMenu.svelte` |
 
@@ -243,4 +243,4 @@ Rules:
 > - **HTTP Transport in Classes/HttpClient/ (macOS)**: Reusable HTTP networking protocols and client engines strictly reside in `Classes/HttpClient/`. Domain API workflows reside in `Services/` and inject `HttpClientProtocol`.
 > - **All Structs in Entities, All Enums in Enums (macOS)**: Place all data models, DTOs, and request/response structs in `Entities/`. Place all domain states, options, and error enums in `Enums/`. Never declare structs or enums inline inside `Services/`, `Helpers/`, or views.
 > - **One Type Per File (macOS)**: Every Swift entity, enum, helper, service, or view must reside in its own dedicated file.
-> - **No Unpartitioned SwiftData Entities**: Every SwiftData model must include `profileId: UUID` to preserve multi-account data isolation.
+> - **Profiles Are Opt-In (macOS)**: Do not add `profileId` to SwiftData models unless the app has multiple profiles; if it does, every profile-owned model must include it.

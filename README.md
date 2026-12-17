@@ -30,7 +30,7 @@ It provides strict architectural invariants, progressive setup workflows, and co
 - 🦀 **Backend Architecture**: Layered Rust API (Actix).
 - ⚡ **Frontend Architecture**: SvelteKit 3 (Svelte 5, Bun, Tailwind CSS).
 - 🖥️ **Desktop Architecture (Cross-Platform)**: Native 4-crate Rust + GPUI application (`core`, `app`, `storage`, `desktop`) with cross-platform packaging (macOS DMG, Windows Inno Setup EXE, Linux DEB).
-- 🍏 **macOS Architecture (Apple-Native)**: 100% Apple-native macOS application (SwiftUI, SwiftData, Charts, strict Swift 6 mode, multi-profile isolation, and protocol-driven HTTP services).
+- 🍏 **macOS Architecture (Apple-Native)**: 100% Apple-native macOS application (SwiftUI, SwiftData, Charts, strict Swift 6 mode, opt-in multi-profile isolation, and protocol-driven HTTP services).
 - 🔒 **Security**: Argon2id password hashing, revocable Redis multi-device session tracking, and JWT auth.
 - 🧪 **Testing**: Rust HTTP contract tests, Vitest unit suites, Playwright E2E journeys, and modern Apple Swift Testing suites.
 - 🐳 **Containerized**: Production-ready multi-stage Dockerfiles and healthchecked Docker Compose services.
