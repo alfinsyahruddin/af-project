@@ -66,13 +66,16 @@ Views implement `Render` (`render(&mut self, window: &mut Window, cx: &mut Conte
 
 ```rust
 use gpui_kit::component::ActiveTheme;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use crate::app_model::AppModel;
+use crate::settings_modal::SettingsModalView;
 
 pub struct WorkspaceView {
     app_model: AppModel,
+    settings: Option<Entity<SettingsModalView>>,
     _model_observer: Subscription,
 }
 
@@ -82,8 +85,17 @@ impl WorkspaceView {
         let model_observer = cx.observe(app_model.entity(), |_, _, cx| cx.notify());
         Self {
             app_model,
+            settings: None,
             _model_observer: model_observer,
         }
+    }
+
+    fn toggle_settings(&mut self, cx: &mut Context<Self>) {
+        self.settings = match self.settings.take() {
+            Some(_) => None,
+            None => Some(cx.new(|cx| SettingsModalView::new(self.app_model.clone(), cx))),
+        };
+        cx.notify();
     }
 }
 
@@ -105,11 +117,18 @@ impl Render for WorkspaceView {
                     .px_3()
                     .flex()
                     .items_center()
+                    .justify_between()
                     .border_b_1()
                     .border_color(theme.border)
                     .text_sm()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child("Trading Preferences"),
+                    .child("Trading Preferences")
+                    .child(
+                        Button::new("toggle-settings")
+                            .ghost()
+                            .label("Settings")
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_settings(cx))),
+                    ),
             )
             .child(
                 div()
@@ -137,6 +156,7 @@ impl Render for WorkspaceView {
                         .child(message),
                 )
             })
+            .when_some(self.settings.clone(), |this, settings| this.child(settings))
     }
 }
 ```
@@ -189,6 +209,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, RecvTimeoutError};
+
 use <app>_app::types::{SessionRepository, Snapshot};
 
 const DEBOUNCE: Duration = Duration::from_millis(250);

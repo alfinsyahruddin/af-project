@@ -1,6 +1,6 @@
 import Foundation
 
-public struct OrderBookDetailData: Codable, Sendable, Identifiable {
+nonisolated public struct OrderBookDetailData: Codable, Sendable, Identifiable {
     public var id: String { code }
     public let code: String
     public let bidPrice: Double

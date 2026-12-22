@@ -9,8 +9,8 @@ This reference provides production-ready packaging workflows for distributing na
 | Platform | Primary Output | Packaging Method | Prerequisites |
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.app` bundle, `.dmg` | Shell scripts (`archive.sh`, `package.sh`), `hdiutil`, codesign | Xcode CLI tools, Apple Developer ID certificate (for notarization) |
-| **Windows** | Setup `.exe` | Inno Setup (`installer.iss`), `build.rs` embedding `winresource` resources | Inno Setup 6+, MSVC compiler toolchain |
-| **Linux** | `.deb` package | Shell script (`package.sh`), `dpkg-deb`, freedesktop `.desktop` | Ubuntu/Debian environment, build-essential |
+| **Windows** | Setup `.exe` | Inno Setup (`installer.iss`), `build.rs` embedding `winresource` resources | Inno Setup 6+, MSVC compiler toolchain with the Windows SDK (release builds compile shaders with `fxc.exe`) |
+| **Linux** | `.deb` package | Shell script (`package.sh`), `dpkg-deb`, freedesktop `.desktop` | Ubuntu/Debian environment with `build-essential`, `pkg-config`, `libfontconfig-dev`, `libxkbcommon-x11-dev`, `libx11-xcb-dev`, `libwayland-dev` |
 
 ---
 
@@ -194,7 +194,7 @@ Version: $VERSION
 Section: utils
 Priority: optional
 Architecture: $ARCH
-Depends: libfontconfig1, libxkbcommon0, libssl3
+Depends: libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libwayland-client0, libvulkan1
 Maintainer: Alfin Syahruddin <alfin@example.com>
 Description: High performance native desktop application.
 EOF

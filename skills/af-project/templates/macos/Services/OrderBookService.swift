@@ -1,6 +1,6 @@
 import Foundation
 
-public final class OrderBookService: OrderBookServiceProtocol {
+nonisolated public final class OrderBookService: OrderBookServiceProtocol {
     private let httpClient: HttpClientProtocol
     private let config: ConfigProtocol
 

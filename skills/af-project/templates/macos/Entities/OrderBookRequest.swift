@@ -1,6 +1,6 @@
 import Foundation
 
-public struct OrderBookRequest: Codable, Sendable {
+nonisolated public struct OrderBookRequest: Codable, Sendable {
     public let page: Int
     public let limit: Int
 

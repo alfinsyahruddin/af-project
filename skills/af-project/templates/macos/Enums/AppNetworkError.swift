@@ -1,7 +1,7 @@
 import Foundation
 
 /// Centralized networking and HTTP errors
-public enum AppNetworkError: Error, LocalizedError, Sendable {
+nonisolated public enum AppNetworkError: Error, LocalizedError, Sendable {
     case invalidURL(String)
     case invalidResponse
     case httpError(statusCode: Int, data: Data?)

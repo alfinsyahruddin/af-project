@@ -71,7 +71,7 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
    bunx sv@latest create frontend --template minimal --types ts \
      --add prettier eslint vitest="usages:unit" playwright="demo:no" --install bun
    ```
-   Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files (adapting the adapter, `+layout.ts`, and `Dockerfile` if SSR, SSG, or Hybrid was chosen) and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`).
+   Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files (adapting the adapter, `+layout.ts`, and `Dockerfile` if SSR, SSG, or Hybrid was chosen) and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`), keeping both TypeScript aliases (see [TypeScript 7 alongside the TypeScript 6 API](frontend/foundations.md#typescript-7-alongside-the-typescript-6-api)). Append `/playwright-report` to `frontend/.gitignore`, or `bun run lint` fails after an E2E run.
 2. Configure the chosen rendering mode:
    - **CSR (Single-Page Application)**:
      - In `frontend/src/routes/+layout.ts`:

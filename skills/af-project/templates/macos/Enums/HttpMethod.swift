@@ -1,7 +1,7 @@
 import Foundation
 
 // HTTP methods defined in RFC 7231 §4.3
-public enum HttpMethod: String, Sendable {
+nonisolated public enum HttpMethod: String, Sendable {
     case connect = "CONNECT"
     case delete = "DELETE"
     case get = "GET"

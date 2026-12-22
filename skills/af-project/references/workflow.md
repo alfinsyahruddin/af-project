@@ -28,7 +28,7 @@ cargo clippy --all-targets --all-features --locked -- -D warnings
 Execute from `frontend/`:
 
 ```sh
-# 1. Svelte & TypeScript type check
+# 1. Svelte & TypeScript type check (TypeScript 7; needs Node.js 20.16+ on PATH, also in CI)
 bun run check
 
 # 2. ESLint code quality check
@@ -140,7 +140,7 @@ When modifying database schemas:
    sqlx migrate run
    ```
 3. **Compile-Time Embedding**: Remember that `sqlx::migrate!()` runs at compile-time in Rust. Ensure new SQL files are present during `cargo check`, `cargo build`, and container image creation. Commit them only when a commit is authorized.
-4. **Offline Query Cache**: After changing any `sqlx::query!` macro or migration, regenerate the offline cache with `cargo sqlx prepare` (requires `DATABASE_URL`) and keep `.sqlx/` with the code; the Docker build compiles with `SQLX_OFFLINE=true`.
+4. **Offline Query Cache**: After changing any `sqlx::query!` macro or migration, regenerate the offline cache with `cargo sqlx prepare` (requires `DATABASE_URL` and a `sqlx-cli` matching the `sqlx` crate version) and keep `.sqlx/` with the code; the Docker build compiles with `SQLX_OFFLINE=true`.
 
 ---
 

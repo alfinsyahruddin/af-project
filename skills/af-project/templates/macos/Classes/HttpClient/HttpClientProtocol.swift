@@ -1,6 +1,6 @@
 import Foundation
 
-public protocol HttpClientProtocol: Sendable {
+nonisolated public protocol HttpClientProtocol: Sendable {
     func _request<T: Codable>(
         _ url: String,
         method: HttpMethod,
@@ -12,7 +12,7 @@ public protocol HttpClientProtocol: Sendable {
 }
 
 // Provide Default Value
-public extension HttpClientProtocol {
+nonisolated public extension HttpClientProtocol {
     func request<T: Codable>(
         _ url: String,
         method: HttpMethod = .get,

@@ -14,7 +14,7 @@ Per our strict file segregation:
 ```swift
 import Foundation
 
-public enum TradeStatus: String, Codable, Sendable, CaseIterable {
+nonisolated public enum TradeStatus: String, Codable, Sendable, CaseIterable {
     case open = "OPEN"
     case closed = "CLOSED"
 }
@@ -69,7 +69,7 @@ Domain math runs deterministically without UI or database dependencies:
 ```swift
 import Foundation
 
-public enum TradeCalculationHelpers {
+nonisolated public enum TradeCalculationHelpers {
     public static func grossGain(buyPrice: Double, sellPrice: Double, lots: Int, multiplier: Int = 100) -> Double {
         let shares = Double(lots * multiplier)
         return (sellPrice - buyPrice) * shares
@@ -103,7 +103,7 @@ All DTO structs reside in `Entities/`:
 ```swift
 import Foundation
 
-public struct RemoteTradeDTO: Codable, Sendable {
+nonisolated public struct RemoteTradeDTO: Codable, Sendable {
     public let id: UUID
     public let symbol: String
     public let price: Double
@@ -133,7 +133,7 @@ Domain API services live in `Services/`, consuming `HttpClientProtocol` (from `C
 ```swift
 import Foundation
 
-public final class TradeSyncService: Sendable {
+nonisolated public final class TradeSyncService: Sendable {
     private let client: HttpClientProtocol
     private let config: ConfigProtocol
 

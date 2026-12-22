@@ -12,7 +12,7 @@ Desktop applications are structured as a clean, acyclic 4-crate Cargo workspace.
 flowchart TD
     desktop["<app>-desktop: GPUI bootstrap, views, modals, platform chrome"] --> app["<app>-app: session controller, commands, projections"]
     desktop --> storage["<app>-storage: atomic persistence, snapshot coordinator, locks"]
-    desktop --> kit["GPUI Kit and re-exported GPUI (=0.12.0)"]
+    desktop --> kit["GPUI Kit and re-exported GPUI (=1.1.0)"]
     storage --> app
     app --> core["<app>-core: domain types, rules, deterministic engine"]
 ```
@@ -79,15 +79,15 @@ license = "MIT"
 <app>-storage = { path = "crates/<app>-storage" }
 
 # GPUI via GPUI Kit: the ONLY exact pin (with rust-toolchain.toml). Upgrade Kit, toolchain and Cargo.lock together.
-gpui-kit = "=0.12.0"
+gpui-kit = "=1.1.0"
 
 # Everything else: latest stable at scaffold time; Cargo.lock + --locked keep builds reproducible.
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.21"
 crossbeam-channel = "0.5.17"
 log = "0.4.35"
-env_logger = "0.11.12"
+env_logger = "0.11.13"
 dirs = "7.0.0"
 tempfile = "3.27.0"
 
@@ -155,9 +155,9 @@ Error handling is organized into strictly typed domain errors per layer, with ze
 ```rust
 // Inviolable Rule: Zero unwrap() or expect() in production code paths
 // Always propagate errors or provide explicit user-facing fallback
-let profile = storage.load_profile(&path).map_err(|err| {
-    log::error!("Failed to load profile: {err:?}");
-    AppError::PersistenceFailure(err.to_string())
+let restored = repository.load_latest().map_err(|err| {
+    log::error!("Failed to load snapshot: {err:?}");
+    AppError::Persistence(err.to_string())
 })?;
 ```
 
@@ -170,7 +170,7 @@ The desktop application initializes in standard sequence:
 1. **Environment & Logging Initialization**: Initialize logging subscriber (e.g. `env_logger` or `tracing`) with sensible defaults for release vs debug.
 2. **Directory & Lock Setup**: Locate standard OS application data directories (via `dirs` crate: `~/Library/Application Support/<app>` on macOS, `%APPDATA%\<app>` on Windows, `~/.local/share/<app>` on Linux). Acquire the exclusive profile `.lock`.
 3. **Storage & Controller Wiring**: Initialize storage repository, restore the latest validated snapshot or initialize fallback default state.
-4. **GPUI Application Launch** (gpui-kit 0.12 API: `gpui_kit::application()`, `gpui_kit::open_window`, `Entity`/`Context<T>`/`Window`; no `ViewContext`, `WindowContext` or `new_view`):
+4. **GPUI Application Launch** (gpui-kit 1.x API: `gpui_kit::application()`, `gpui_kit::open_window`, `Entity`/`Context<T>`/`Window`; no `ViewContext`, `WindowContext` or `new_view`). `open_window` is asynchronous and returns a `Task`, which must be awaited or detached (dropping it cancels the window). Register `gpui_kit::assets::Assets`, or component icons render blank:
 
 ```rust
 mod app_model;
@@ -181,10 +181,11 @@ mod workspace_view;
 use std::error::Error;
 use std::sync::Arc;
 
+use gpui_kit::*;
+
 use <app>_app::controller::SessionController;
 use <app>_storage::FileSessionRepository;
 use <app>_storage::save_coordinator::spawn_save_coordinator;
-use gpui_kit::*;
 
 use crate::app_model::AppModel;
 use crate::workspace_view::WorkspaceView;
@@ -212,7 +213,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     let controller = SessionController::new(restored, save_tx);
 
     // 3. GPUI application
-    gpui_kit::application().run(move |cx: &mut App| {
+    let application = gpui_kit::application().with_assets(gpui_kit::assets::Assets);
+    application.run(move |cx: &mut App| {
         gpui_kit::init(cx);
         keybindings::register_keybindings(cx);
 
@@ -237,12 +239,16 @@ fn run() -> Result<(), Box<dyn Error>> {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             ..Default::default()
         };
-        if let Err(error) = gpui_kit::open_window(options, cx, |_, cx| {
+        let window = gpui_kit::open_window(options, cx, |_, cx| {
             cx.new(|cx| WorkspaceView::new(app_model, cx))
-        }) {
-            log::error!("failed to open main window: {error}");
-            cx.quit();
-        }
+        });
+        cx.spawn(async move |cx| {
+            if let Err(error) = window.await {
+                log::error!("failed to open main window: {error}");
+                cx.update(|cx| cx.quit());
+            }
+        })
+        .detach();
     });
     Ok(())
 }

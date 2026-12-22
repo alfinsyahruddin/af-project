@@ -133,7 +133,7 @@ Place math and metric calculations in pure Swift helpers under `Helpers/`. They 
 ```swift
 import Foundation
 
-public enum TradeCalculationHelpers {
+nonisolated public enum TradeCalculationHelpers {
     /// Computes net realized gain in currency units
     public static func netRealizedGain(
         buyPrice: Double,

@@ -3,7 +3,7 @@ import Foundation
 /// Unified API envelope matching the af-project backend `BaseResponse<T>`:
 /// `{ "data": T | null, "status": Int, "message": String | null, "timestamp": ISO-8601 }`.
 /// Third-party APIs with a different envelope get their own type in `Entities/`.
-public struct BaseResponse<T: Codable & Sendable>: Codable, Sendable {
+nonisolated public struct BaseResponse<T: Codable & Sendable>: Codable, Sendable {
     public let data: T?
     public let status: Int
     public let message: String?

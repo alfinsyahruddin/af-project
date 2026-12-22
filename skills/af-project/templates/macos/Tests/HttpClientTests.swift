@@ -1,8 +1,9 @@
 import Testing
 import Foundation
+@testable import <AppName>
 
 /// Immutable mock: `HttpClientProtocol` refines `Sendable`, so mocks are value types.
-struct MockHttpClient: HttpClientProtocol {
+nonisolated struct MockHttpClient: HttpClientProtocol {
     let responseData: Data
     let statusCode: Int
 
@@ -28,12 +29,12 @@ struct MockHttpClient: HttpClientProtocol {
     }
 }
 
-private struct TestConfig: ConfigProtocol {
+nonisolated private struct TestConfig: ConfigProtocol {
     var baseURL: String = "https://api.example.com"
 }
 
 @Suite("HttpClient Protocol & Mock Tests")
-struct HttpClientTests {
+nonisolated struct HttpClientTests {
     @Test("Mock client decodes the backend BaseResponse envelope")
     func successfulDecoding() async throws {
         let json = Data(#"""

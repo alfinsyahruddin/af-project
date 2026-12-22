@@ -10,8 +10,12 @@ ENV SQLX_OFFLINE=true
 # Build context is filtered by .dockerignore (target/, .env).
 COPY . .
 
+# The target/ cache is shared by every image built in /app and Cargo judges freshness by mtime,
+# so touch the sources to force this crate to rebuild (dependencies stay cached).
+# `sharing=locked` stops a parallel build from swapping the binary before it is copied out.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/app/target \
+    --mount=type=cache,target=/app/target,sharing=locked \
+    find src -name '*.rs' -exec touch {} + && \
     cargo build --release --locked && cp target/release/backend /app/backend-bin
 
 FROM alpine:3.25 AS runner

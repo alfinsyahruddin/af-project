@@ -1,7 +1,7 @@
 import Foundation
 
 /// Production URLSession-based implementation of HttpClientProtocol
-public final class URLSessionHttpClient: HttpClientProtocol {
+nonisolated public final class URLSessionHttpClient: HttpClientProtocol {
     private let session: URLSession
     private let decoder: JSONDecoder
 

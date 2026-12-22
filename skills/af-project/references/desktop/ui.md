@@ -30,7 +30,7 @@ Desktop applications run in a unified, responsive native window with structured 
 - **Scroll Boundaries**: Forms fit content height without internal scrolling; data tables, order books, and lists occupy remaining column height with explicit vertical scrollbars.
 
 ### Platform Chrome Integration
-- **macOS**: Hide default OS titlebar (`titlebar: None`). Share the custom 60px header with GPUI Kit's `TitleBar` component to embed native traffic lights (close, minimize, zoom) while supporting window dragging and double-click zoom.
+- **macOS**: Base `WindowOptions` on `gpui_kit::component::TitleBar::window_options()` (transparent OS titlebar; never `titlebar: None`, which drops the close, minimize and resize abilities). Render the 60px header inside GPUI Kit's `TitleBar` component to keep native traffic lights (close, minimize, zoom) while supporting window dragging and double-click zoom.
 - **Windows & Linux**: Retain native window borders and decorations. Provide a top **Menu** button or standard menu bar for system actions, editing, and quit commands.
 
 ---
@@ -75,7 +75,7 @@ For mutually exclusive modes (e.g., Buy / Sell / Withdraw or 1m / 5m / 30m):
 - Disabled state must be visually distinct with reduced opacity and cursor styling; never trigger actions when invalid.
 
 ### Custom Canvas Elements (Charts & Visual Depth)
-- Render custom graphics (price charts, depth histograms, candlestick plots) using GPUI's canvas primitives (`cx.paint()`).
+- Render custom graphics (price charts, depth histograms, candlestick plots) using GPUI's `canvas()` element (`window.paint_quad` / `window.paint_path`).
 - Fit data automatically with sensible vertical padding.
 - Prepend reference lines (e.g., previous close baseline) and split area fills at baseline crossings (e.g. green area above, red area below).
 - Empty state: When no data is available, display a clean centered placeholder (e.g., `Waiting for trades…`) rather than an empty coordinate grid.
@@ -118,7 +118,10 @@ Every primary desktop workflow must be executable without touching the mouse:
 ```rust
 use gpui_kit::{App, KeyBinding, actions};
 
-actions!(workspace, [SubmitForm, CancelAction, FocusInput, ToggleTheme]);
+actions!(
+    workspace,
+    [SubmitForm, CancelAction, FocusInput, ToggleTheme]
+);
 
 pub fn bind_workspace_keys(cx: &mut App) {
     cx.bind_keys([

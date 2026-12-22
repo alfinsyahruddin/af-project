@@ -4,7 +4,7 @@ description: Apply af-project conventions when creating or evolving Alfin's pers
 license: Viewing-Only
 metadata:
   author: Alfin Syahruddin
-  version: "1.0.2"
+  version: "1.0.3"
 ---
 
 # af-project
@@ -35,7 +35,7 @@ When creating or modifying code under this guideline, agents and contributors mu
 5. **No Floating-Point Financial Drift**:
    - *Rust*: Checked integer arithmetic only for prices, lots, money, and IDs. Floating-point numbers are strictly forbidden in domain accounting.
    - *macOS*: `Double` precision is used for stock prices and broker fees, while quantities/lots use integer arithmetic. Always apply `.monospacedDigit()` and dedicated `FormatHelpers` for visual stability and currency formatting.
-6. **Latest Stable Dependencies, Locked Builds**: When scaffolding a project or adding a dependency, look up and use the newest **stable** release from the registry (crates.io, npm, Docker Hub); never rely on remembered versions and never use pre-releases. Exact pins exist only for the Rust toolchain (`rust-toolchain.toml`) and `gpui-kit` (currently `=0.12.0`), which are upgraded together with `Cargo.lock` as one change. In an existing project, never change dependencies or lockfiles (`Cargo.lock`, `bun.lock`) without authorization, and build with `--locked` / `--frozen-lockfile`. Apple-native macOS projects target macOS 26 at minimum and use 100% native Apple frameworks with zero third-party UI packages or webviews.
+6. **Latest Stable Dependencies, Locked Builds**: When scaffolding a project or adding a dependency, look up and use the newest **stable** release from the registry (crates.io, npm, Docker Hub); never rely on remembered versions and never use pre-releases. Exact pins exist only for the Rust toolchain (`rust-toolchain.toml`) and `gpui-kit` (currently `=1.1.0`), which are upgraded together with `Cargo.lock` as one change. In an existing project, never change dependencies or lockfiles (`Cargo.lock`, `bun.lock`) without authorization, and build with `--locked` / `--frozen-lockfile`. Apple-native macOS projects target macOS 26 at minimum and use 100% native Apple frameworks with zero third-party UI packages or webviews.
 7. **Svelte 5 Runes Only (Web)**: All frontend components must use modern Svelte 5 Runes (`$props`, `$state`, `$derived`, `$effect`). Never generate legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`).
 8. **Explicit Frontend Rendering Mode (Web)**: Before scaffolding or architecting a web frontend, **ALWAYS ask the user** whether they want **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid**, **suggest the most suitable option** for the project, and **explain the pros and cons** of each. Once chosen, enforce that mode consistently (e.g., for CSR: `export const ssr = false;` in root `+layout.ts`, `@sveltejs/adapter-static`, and no `+page.server.ts` / `+server.ts`; for SSG: `export const prerender = true;` with `@sveltejs/adapter-static`; for SSR or Hybrid: use a server adapter such as `@sveltejs/adapter-node`, allow server routes where needed, and guard browser-only APIs like `window`/`localStorage`).
 9. **Zero-Egress E2E Tests (Web)**: Playwright browser tests run with only the frontend dev server. Every request is routed: API calls are served by mock fixtures, third-party requests (fonts, CDNs, icon APIs) are blocked, and tests fail on any unmocked or third-party request.

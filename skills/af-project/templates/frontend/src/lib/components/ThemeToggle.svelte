@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import IconMoon from '~icons/lucide/moon';
 	import IconSun from '~icons/lucide/sun';
 	import { getCurrentTheme, toggleTheme } from '#lib/helpers/theme.js';
@@ -12,7 +13,8 @@
 	let theme = $state<'dark' | 'light'>('light');
 	const isDark = $derived(theme === 'dark');
 
-	$effect(() => {
+	// Read the stored theme after mount only: the server render (SSR/SSG) has no `localStorage`.
+	onMount(() => {
 		theme = getCurrentTheme();
 	});
 

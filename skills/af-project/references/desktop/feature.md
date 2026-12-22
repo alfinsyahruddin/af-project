@@ -58,9 +58,10 @@ impl TradingPreferences {
 Shared application types and the repository port live in `<app>-app/src/types.rs`:
 
 ```rust
-use <app>_core::rules::{DomainError, TradingPreferences};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+use <app>_core::rules::{DomainError, TradingPreferences};
 
 pub const SNAPSHOT_SCHEMA_VERSION: u32 = 4;
 
@@ -95,6 +96,7 @@ The `SessionController` handles incoming user commands, enforces state revisioni
 use std::sync::Arc;
 
 use crossbeam_channel::Sender;
+
 use <app>_core::rules::TradingPreferences;
 
 use crate::types::{AppError, SNAPSHOT_SCHEMA_VERSION, Snapshot};
@@ -196,8 +198,9 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::PathBuf;
 
-use <app>_app::types::{AppError, SNAPSHOT_SCHEMA_VERSION, SessionRepository, Snapshot};
 use thiserror::Error;
+
+use <app>_app::types::{AppError, SNAPSHOT_SCHEMA_VERSION, SessionRepository, Snapshot};
 
 #[derive(Debug, Error)]
 pub enum StorageError {
@@ -298,10 +301,11 @@ The background writer lives in `<app>-storage/src/save_coordinator.rs` (see [cod
 ```rust
 use std::sync::Arc;
 
+use gpui_kit::*;
+
 use <app>_app::controller::{SessionController, WorkspaceProjection};
 use <app>_app::types::AppError;
 use <app>_core::rules::TradingPreferences;
-use gpui_kit::*;
 
 /// Cheap-to-clone handle to the single state owner, which lives on the UI thread.
 /// Views read immutable projections through it and observe it for changes.
@@ -348,11 +352,12 @@ impl AppModel {
 The settings view renders with GPUI Kit components, parses input, and dispatches the command through the model:
 
 ```rust
-use <app>_core::rules::TradingPreferences;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+
+use <app>_core::rules::TradingPreferences;
 
 use crate::app_model::AppModel;
 
@@ -456,6 +461,7 @@ fn test_validates_excessive_fee() {
 ### Workflow Test in `<app>-app` (`tests/workflows.rs`)
 ```rust
 use crossbeam_channel::Receiver;
+
 use <app>_app::controller::SessionController;
 use <app>_app::types::Snapshot;
 use <app>_core::rules::TradingPreferences;

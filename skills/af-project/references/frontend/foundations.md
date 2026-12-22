@@ -37,7 +37,7 @@ Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is i
 - For **SSG**, set `export const prerender = true;` in root `+layout.ts` and keep `@sveltejs/adapter-static`. Never add dynamic runtime `+server.ts` routes.
 - For **SSR** or **Hybrid**, omit global `ssr = false`, switch `vite.config.ts` to a server adapter (e.g. `@sveltejs/adapter-node`), and in **Hybrid** mode set per-route flags (such as `export const prerender = true;` on public pages and `export const ssr = false;` on `src/routes/dashboard/+layout.ts`). Guard browser-only globals (`window`, `document`, `localStorage`) with `browser` from `$app/environment` or `onMount`.
 - [`+layout.svelte`](../../templates/frontend/src/routes/+layout.svelte) imports the global stylesheet, renders the route snippet, and mounts the shared toast viewport.
-- [`app.html`](../../templates/frontend/src/app.html) is the document shell. Its inline script applies the saved (or system) theme before first paint, so there is no light flash and `ThemeToggle` matches the rendered theme. Keep app-specific metadata and shell attributes here.
+- [`app.html`](../../templates/frontend/src/app.html) is the document shell. Its inline script applies the saved (or system) theme before first paint, so there is no light flash and `ThemeToggle` matches the rendered theme. Keep app-specific metadata and shell attributes here. It links [`static/favicon.svg`](../../templates/frontend/static/favicon.svg), a placeholder for the project's icon; keep a file at the linked path, because prerendering (SSG and Hybrid) fails on a missing one.
 - [`app.css`](../../templates/frontend/src/app.css) owns Tailwind CSS v4 setup, dark-mode variant, theme tokens, semantic color variables, and global resets. Put feature styling in component utility classes or scoped styles; avoid global feature abstractions and `@layer components`.
 
 ### Rendering Mode Configuration Examples
@@ -69,7 +69,7 @@ Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is i
   ```
 - **SSR / Hybrid `Dockerfile` runner stage**: replace the Nginx stage in [`templates/frontend/Dockerfile`](../../templates/frontend/Dockerfile) with a Node/Bun runtime serving the built app (`build/index.js`):
   ```dockerfile
-  FROM oven/bun:1.4.5-alpine AS runner
+  FROM oven/bun:1.5.0-alpine AS runner
   WORKDIR /app
   COPY --from=builder /app/build ./build
   COPY --from=builder /app/package.json ./
@@ -81,6 +81,22 @@ Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is i
 ## Build and test configuration
 
 The authoritative setup is in [`vite.config.ts`](../../templates/frontend/vite.config.ts), [`tsconfig.json`](../../templates/frontend/tsconfig.json), [`vitest.config.ts`](../../templates/frontend/vitest.config.ts), [`playwright.config.ts`](../../templates/frontend/playwright.config.ts), [`eslint.config.js`](../../templates/frontend/eslint.config.js), and [`prettier.config.js`](../../templates/frontend/prettier.config.js). Icons come from `unplugin-icons` (`import IconSun from '~icons/lucide/sun'`), configured in `vite.config.ts` and typed via `unplugin-icons/types/svelte` in `tsconfig.json`. The matching scripts and dependency versions live in [`package.json`](../../templates/frontend/package.json).
+
+### TypeScript 7 alongside the TypeScript 6 API
+
+`typescript-eslint` does not support TypeScript 7 yet, so `package.json` installs both compilers side by side, following the TypeScript team's recipe:
+
+| Dependency | Installs | Used by |
+| :--- | :--- | :--- |
+| `"@typescript/native": "npm:typescript@^7.x"` | TypeScript 7 (native compiler, `tsc`) | `bun run check`: all type errors in `.ts` and `.svelte` files |
+| `"typescript": "npm:@typescript/typescript6@^6.x"` | TypeScript 6 JavaScript API (`tsc6`) | `typescript-eslint` (type-aware lint) and `svelte-kit sync` |
+
+- `check` and `check:watch` must pass `--tsgo` to `svelte-check`. Without it they silently type-check with TypeScript 6. The output must start with `experimental TypeScript 7 support, with TypeScript 7.x (@typescript/native)`; `svelte-check` still labels this support experimental.
+- TypeScript 7 reads `.svelte` files through `@sveltejs/ts-content-mapper`, registered under `contentMappers` in `tsconfig.json`. Running `tsc` directly also needs `--runExternalCode`.
+- Route modules are not typed implicitly: annotate `load` and other exports in `+page.ts`, `+layout.ts`, `+server.ts`, and hooks with the types from `./$types` (for example `export const load: LayoutLoad = ...`).
+- `vite build` and Vitest strip types without checking them, so `bun run check` is the only type gate.
+- `check` needs Node.js 20.16 or newer on `PATH`. Under Bun's `node` fallback the content mapper fails, so add Node to Bun-only images (such as `oven/bun`) before type-checking in CI. The template `Dockerfile` only builds and is unaffected.
+- Do not replace either alias with a plain `typescript` version. Collapse them into one `typescript@^7` only after `typescript-eslint` lists TypeScript 7 in its peer range.
 
 When adapting these files, preserve the `#lib/*` import mapping and `.js` extensions on TypeScript imports. Keep Vitest on jsdom (run under Node with `vitest run`) and Playwright pointed at the frontend dev server only. Playwright must block service workers, mock every API request, and block third-party requests; see [the E2E feature guidance](feature.md#7-zero-egress-playwright-e2e-test-testse2esettingstestts).
 

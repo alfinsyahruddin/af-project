@@ -1,6 +1,6 @@
 import Foundation
 
-public struct FormData: Sendable {
+nonisolated public struct FormData: Sendable {
     public var fields: [String: String]
     public var files: [String: Data]
 

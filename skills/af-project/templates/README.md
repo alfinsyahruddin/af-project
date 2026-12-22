@@ -43,7 +43,7 @@
 ### 1. Prerequisites
 
 - Docker & Docker Compose
-- Bun (latest)
+- Bun (latest) and Node.js 20.16+ (for `bun run check`)
 - Rust (stable toolchain)
 
 ### 2. Environment Setup

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reusable number, currency, and date formatting utilities for macOS
-public enum FormatHelpers {
+nonisolated public enum FormatHelpers {
     private static let currencyFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency

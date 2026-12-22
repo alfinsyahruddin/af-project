@@ -1,7 +1,7 @@
 import Foundation
 
 /// Template domain service demonstrating dependency injection with HttpClientProtocol
-public final class ExampleService: Sendable {
+nonisolated public final class ExampleService: Sendable {
     private let client: HttpClientProtocol
     private let config: ConfigProtocol
 

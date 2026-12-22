@@ -29,6 +29,7 @@ flowchart TD
 3. **Swift 6 & Strict Concurrency Correctness**:
    - Strict Swift 6 mode (`swiftLanguageModes: [.v6]`).
    - All models transferred across task or actor boundaries must conform to `Sendable`.
+   - New Xcode projects default to `MainActor` isolation (`SWIFT_DEFAULT_ACTOR_ISOLATION`). Mark every non-UI type (DTOs, enums, helpers, protocols, services, HTTP client, mocks) `nonisolated`, or `Codable` conformances and service calls fail to compile. Views and SwiftData `@Model` classes keep the default.
    - Never use `@unchecked Sendable` merely to silence compiler warnings.
 4. **Local-First & Data Privacy**:
    - All user data, configuration, and records remain strictly on the local machine unless explicit user-consented cloud sync is configured.
