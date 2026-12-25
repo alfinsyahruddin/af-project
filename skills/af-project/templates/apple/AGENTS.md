@@ -30,6 +30,7 @@ Welcome to **<Project Name>**, a SwiftUI app for **<iPhone, iPad and Mac | iPhon
 10. **Modern Swift Testing Only**: `import Testing`, `@Suite`, `@Test`. No new `XCTest` suites. Tests make no external requests.
 11. **Natural Language Commits**: When a commit is authorized, use concise natural language. Do NOT use Conventional Commit prefixes (`feat:`, `fix:`). Multiline list format with dashed bullets is intended for multi-part changes.
 12. **Preserve Comments & Privacy**: Never delete comments or documentation. Records and settings stay on the device unless authorized.
+13. **Ask and Stay Put**: Ask about unclear decisions. Never create or switch Git branches unless asked.
 
 ---
 

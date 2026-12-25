@@ -1,135 +1,132 @@
 # Desktop UI & Component Guide
 
-This guide establishes the user interface architecture, window layout principles, GPUI Kit component standards, theme design tokens, keyboard navigation, and feedback patterns for native desktop applications.
+Window layout, design tokens, GPUI Kit components, keyboard navigation, modals, and feedback for native desktop applications. View code patterns are in [Code Patterns](code-patterns.md#3-gpui-view--component-patterns); threading rules are in [Foundations](foundations.md#3-concurrency-model--ui-responsiveness).
 
 ---
 
 ## 1. Window Management & Workspace Layout
 
-Desktop applications run in a unified, responsive native window with structured spatial ergonomics:
+Desktop applications run in one responsive native window. A typical data-dense workspace:
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ 60px App Header & Platform Window Chrome                                     │
-│ [Traffic Lights / Menu]  [Title / Stock / Status]  [Global Modals & Theme]  │
+│ 60px App Header & Platform Window Chrome                                    │
+│ [Traffic Lights / Menu]  [Title / Context / Status]  [Global Modals & Theme]│
 ├───────────────────┬───────────────────────────────┬─────────────────────────┤
 │ Left Column (32%) │ Center Column (36%)           │ Right Column (32%)      │
 │                   │                               │                         │
-│ • Primary Lists   │ • Core Visualization / Depth  │ • Canvas Charts / Graph │
-│ • Account Summary │ • Command & Form Entry        │ • Execution Feed        │
+│ • Primary lists   │ • Main visualization          │ • Charts                │
+│ • Summary         │ • Command & form entry        │ • Activity feed         │
 │                   │                               │                         │
-│ (Scrollable area) │ (Scrollable depth + fit form) │ (Fixed chart + scroll)  │
+│ (Scrollable area) │ (Scrollable view + fit form)  │ (Fixed chart + scroll)  │
 └───────────────────┴───────────────────────────────┴─────────────────────────┘
 ```
 
+Adapt the column count to the product; the rules below apply to any layout.
+
 ### Window Dimension Rules
-- **Default Resolution**: 1440 × 900 logical pixels.
-- **Minimum Bounds**: Clamp window minimums (e.g., 1100 × 720). If the primary display is smaller, clamp to display workarea bounds.
-- **Centering & Dimension Persistence**: On launch, reopen centered on the primary display using saved dimensions. Never save raw display coordinates across displays or multi-monitor setups.
-- **Proportional Resizing**: Column dividers allow user drag-to-resize; persist proportions (e.g., 32% / 36% / 32%).
-- **Scroll Boundaries**: Forms fit content height without internal scrolling; data tables, order books, and lists occupy remaining column height with explicit vertical scrollbars.
+- **Default size**: 1440 × 900 logical pixels.
+- **Minimum bounds**: clamp the window (e.g. 1100 × 720). If the primary display is smaller, clamp to its work area.
+- **Restore**: reopen centered on the primary display using the saved size. Never restore raw coordinates across displays.
+- **Proportional resizing**: column dividers are draggable; persist the proportions.
+- **Scroll boundaries**: forms fit their content without internal scrolling; tables and lists fill the remaining height with explicit vertical scrollbars.
 
 ### Platform Chrome Integration
-- **macOS**: Base `WindowOptions` on `gpui_kit::component::TitleBar::window_options()` (transparent OS titlebar; never `titlebar: None`, which drops the close, minimize and resize abilities). Render the 60px header inside GPUI Kit's `TitleBar` component to keep native traffic lights (close, minimize, zoom) while supporting window dragging and double-click zoom.
-- **Windows & Linux**: Retain native window borders and decorations. Provide a top **Menu** button or standard menu bar for system actions, editing, and quit commands.
+- **macOS**: base `WindowOptions` on `gpui_kit::component::TitleBar::window_options()` (transparent OS titlebar; never `titlebar: None`, which drops the close, minimize and resize abilities). Render the 60px header inside GPUI Kit's `TitleBar` component to keep the native traffic lights, window dragging, and double-click zoom.
+- **Windows & Linux**: keep native window borders and decorations. Provide a **Menu** button or menu bar for system actions, editing, and quit.
 
 ---
 
 ## 2. Design System: Themes, Colors & Typography
 
-Desktop apps must support high-contrast, theme-aware visuals with dark and light variants.
+Desktop apps support high-contrast dark and light themes.
 
 ### Palette Tokens
 
 | Semantic Token | Dark Theme | Light Theme | Usage |
 | :--- | :--- | :--- | :--- |
-| `background` | `#0B0F19` (Deep Navy) | `#F8FAFC` (Cool Off-White) | Root window canvas background |
+| `background` | `#0B0F19` (Deep Navy) | `#F8FAFC` (Cool Off-White) | Root window canvas |
 | `surface` | `#121826` (Navy Card) | `#FFFFFF` (Pure White) | Panels, cards, modal dialogs |
-| `surface_hover` | `#1E293B` | `#F1F5F9` | Hovered list rows and button states |
+| `surface_hover` | `#1E293B` | `#F1F5F9` | Hovered rows and buttons |
 | `border` | `#1F2937` | `#E2E8F0` | Pane dividers, card borders |
-| `text_primary` | `#F9FAFB` | `#0F172A` | Primary headings, numbers, critical data |
+| `text_primary` | `#F9FAFB` | `#0F172A` | Headings, numbers, critical data |
 | `text_muted` | `#94A3B8` | `#64748B` | Secondary labels, timestamps, units |
-| `accent` | `#FFC700` (Amber Gold) | `#D97706` | Player identification, selected highlights |
-| `success / bull` | `#32D02F` (Vibrant Green) | `#16A34A` | Buy orders, gains, connected state |
-| `danger / bear` | `#FF4F4F` (Vibrant Red) | `#DC2626` | Sell orders, losses, error badges |
+| `accent` | `#FFC700` (Amber Gold) | `#D97706` | Primary emphasis, selection highlights |
+| `success` | `#32D02F` (Vibrant Green) | `#16A34A` | Positive values, connected state |
+| `danger` | `#FF4F4F` (Vibrant Red) | `#DC2626` | Negative values, destructive actions, errors |
 
-### Typography Guidelines
-1. **Numeric & Tabular Data**: Always use tabular monospaced fonts (e.g., *IBM Plex Mono* or system monospaced) for prices, lot sizes, monetary balances, and tables to prevent number jitter during live updates.
-2. **Interface Labels & Headings**: Use clean proportional fonts (e.g., *Rajdhani* or *Inter*) for navigation items, button labels, and section headings.
-3. **Number Formatting**: Format all large financial or unit counts with localized digit grouping (e.g., `10.000` or `100,000,000`).
+These are the defaults; a product may set its own brand values for the same tokens.
+
+### Typography
+1. **Numbers and tables**: tabular or monospaced figures (e.g. *IBM Plex Mono* or the system monospace) so live values do not jitter.
+2. **Labels and headings**: a clean proportional font (e.g. *Inter*).
+3. **Number formatting**: localized digit grouping for large values (e.g. `10.000` or `100,000,000`).
 
 ---
 
 ## 3. GPUI Kit Components & Interactive Controls
 
-### Segmented Controls (with Spring Motion)
-For mutually exclusive modes (e.g., Buy / Sell / Withdraw or 1m / 5m / 30m):
-- Render a shared background pill that animates smoothly between options using spring physics.
-- Respect OS accessibility settings: when **Reduced Motion** is active, skip spring transitions and jump immediately.
+### Segmented Controls
+For mutually exclusive modes or ranges (e.g. 1m / 5m / 30m):
+- A shared background pill moves between options with spring motion.
+- With **Reduced Motion** active, skip the spring and jump immediately.
 
 ### Action Buttons
-- Style submit and primary actions with explicit semantic intent:
-  - Green for **BUY** / **Submit**
-  - Red for **SELL** / **Delete**
-  - Amber / Accent for **Withdraw** / **Apply** / **Primary Config**
-- Disabled state must be visually distinct with reduced opacity and cursor styling; never trigger actions when invalid.
+- Color by intent: **accent** for the primary action, **success** for confirming a positive action, **danger** for destructive ones.
+- Disabled buttons are visibly distinct (reduced opacity, cursor) and never fire.
 
-### Custom Canvas Elements (Charts & Visual Depth)
-- Render custom graphics (price charts, depth histograms, candlestick plots) using GPUI's `canvas()` element (`window.paint_quad` / `window.paint_path`).
-- Fit data automatically with sensible vertical padding.
-- Prepend reference lines (e.g., previous close baseline) and split area fills at baseline crossings (e.g. green area above, red area below).
-- Empty state: When no data is available, display a clean centered placeholder (e.g., `Waiting for trades…`) rather than an empty coordinate grid.
+### Custom Canvas Elements
+- Draw charts and other custom graphics with GPUI's `canvas()` element (`window.paint_quad` / `window.paint_path`).
+- Fit data automatically with vertical padding.
+- When a reference value matters, draw its line and split area fills where the series crosses it (success above, danger below).
+- With no data, show a centered placeholder (e.g. `Waiting for data…`), not an empty grid.
 
 ---
 
-## 4. Retained State & View Reactivity
+## 4. View Reactivity
 
-When building reactive GPUI views, follow strict retention principles:
-
-1. **Single State Owner (`Workspace`)**:
-   - The workspace model owns the session controller. Views read projections and dispatch actions.
-2. **Retain In-Progress Input State**:
-   - Background data updates or tick events must NEVER overwrite active text entry fields (e.g. typing a price or custom trader name).
-   - Form inputs maintain local transient state until committed.
-3. **Avoid Rebuilding Background Workers**:
-   - View redraws triggered by `cx.notify()` must only re-evaluate render trees; they must never spawn background timers or reconnect channels.
-4. **Read-Only Projections**:
-   - Views consume `Arc<Projection>` slices. Never perform deep sorting or expensive aggregations in `render()`; precalculate them in the controller.
+1. **Keep in-progress input**: background updates never overwrite a field being edited; form inputs hold local state until committed.
+2. **No workers from redraws**: a redraw from `cx.notify()` only rebuilds the render tree; it never spawns timers or reconnects channels.
+3. **No heavy work in `render()`**: read `Arc` projections; sort and aggregate in the controller.
 
 ---
 
 ## 5. Keyboard Navigation & Shortcuts
 
-Every primary desktop workflow must be executable without touching the mouse:
+Every primary workflow must work without a mouse.
 
-| Shortcut (macOS / Win & Linux) | Scope | Intended Action |
+| Shortcut (macOS / Windows & Linux) | Scope | Action |
 | :--- | :--- | :--- |
-| `Cmd+Q` / `Ctrl+Q` | Global | Flush pending snapshot saves to disk and quit application cleanly |
-| `Cmd+N` / `Ctrl+N` | Workspace | Focus primary input form (e.g., order lots or search field) |
-| `Cmd+Enter` / `Ctrl+Enter` | Form / Modal | Submit primary form or confirm active modal |
-| `Enter` | Active Input | Submit current input field |
-| `Escape` | Modal / Dialog | Dismiss active modal, cancel inline edit, or return to workspace |
-| `Tab` / `Shift+Tab` | Controls | Cycle focus forward and backward across focusable interactive elements |
-| `Cmd+B` / `Ctrl+B` | Workspace | Switch mode / side to Buy / Mode 1 |
-| `Cmd+S` / `Ctrl+S` | Workspace | Switch mode / side to Sell / Mode 2 |
-| `Cmd+W` / `Ctrl+W` | Workspace | Switch mode to Withdraw / Mode 3 |
+| `Cmd+Q` / `Ctrl+Q` | Global | Flush pending saves and quit |
+| `Cmd+W` / `Ctrl+W` | Global | Close the window |
+| `Cmd+,` / `Ctrl+,` | Global | Open settings |
+| `Cmd+N` / `Ctrl+N` | Workspace | Focus the primary input |
+| `Cmd+Enter` / `Ctrl+Enter` | Form / Modal | Submit the form or confirm the modal |
+| `Enter` | Active input | Submit the current field |
+| `Escape` | Modal / Dialog | Dismiss, or cancel an inline edit |
+| `Tab` / `Shift+Tab` | Controls | Move focus forward and backward |
 
-### Implementing Declarative Keybindings
+Never reassign a platform-standard shortcut to a product action.
+
+### Declarative Keybindings
+
+GPUI's `secondary` modifier is `Cmd` on macOS and `Ctrl` elsewhere, so bind each shortcut once:
+
 ```rust
 use gpui_kit::{App, KeyBinding, actions};
 
 actions!(
     workspace,
-    [SubmitForm, CancelAction, FocusInput, ToggleTheme]
+    [SubmitForm, CancelAction, FocusInput, OpenSettings]
 );
 
-pub fn bind_workspace_keys(cx: &mut App) {
+pub fn register_keybindings(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new("enter", SubmitForm, Some("OrderForm")),
-        KeyBinding::new("cmd-enter", SubmitForm, None),
+        KeyBinding::new("enter", SubmitForm, Some("Form")),
+        KeyBinding::new("secondary-enter", SubmitForm, None),
         KeyBinding::new("escape", CancelAction, None),
-        KeyBinding::new("cmd-n", FocusInput, None),
-        KeyBinding::new("cmd-t", ToggleTheme, None),
+        KeyBinding::new("secondary-n", FocusInput, None),
+        KeyBinding::new("secondary-,", OpenSettings, None),
     ]);
 }
 ```
@@ -138,33 +135,29 @@ pub fn bind_workspace_keys(cx: &mut App) {
 
 ## 6. Modal Dialogs & Overlays
 
-Modals are used for configuration, inspections, and game lifecycle states:
+Modals are for configuration, inspection, and confirmation.
 
-- **Backdrop**: 64% opaque black (`rgba(0, 0, 0, 0.64)`) backdrop dimming the background workspace.
-- **Dismissal Behavior**:
-  - Clicking outside on the backdrop closes the modal (unless an unsaved destructive confirmation is pending).
-  - Pressing `Escape` closes the modal immediately.
-- **Animation**: Smooth entrance using fade-and-slide motion; close immediately to keep the UI snappy.
-- **Live Background Updates**: When inspection dialogs are open (e.g., portfolio details, leaderboard), the dialog should remain mounted and react live to background state changes without closing.
+- **Backdrop**: 64% black (`rgba(0, 0, 0, 0.64)`).
+- **Dismissal**: `Escape` or a backdrop click closes the modal, except while a destructive confirmation is pending.
+- **Animation**: fade-and-slide in; close immediately.
+- **Live updates**: an open inspection dialog stays mounted and reflects background state changes.
 
 ---
 
-## 7. User Feedback & Notification Suppression
+## 7. Feedback & Notifications
 
-Desktop applications must balance informative feedback with non-intrusive presentation:
+### Toast Levels
 
-### Toast Notification Levels
-
-| Level | Visual Style | Criteria to Trigger |
+| Level | Visual Style | Trigger |
 | :--- | :--- | :--- |
-| **Success** | Green accent, check icon | Explicit user command completed (e.g. manual export, save) |
+| **Success** | Green accent, check icon | An explicit user command completed (e.g. export, save) |
 | **Update** | Neutral grey, info icon | Informational milestone |
 | **Attention** | Amber accent, warning icon | Soft validation failure or non-critical state |
-| **Error** | Red accent, alert icon | Hard failure, command rejection, network or I/O failure |
+| **Error** | Red accent, alert icon | Command rejection, network or I/O failure |
 
-### Notification Suppression Rules
+### Suppression Rules
 > [!IMPORTANT]
-> - **Quiet Background Activity**: Automated background simulated agent activity or periodic tick cycles must NEVER spawn toast cards.
-> - **Suppress Normal Partial Fills**: Executions that occur normally in the market should update tables, depth, and portfolios silently. Do NOT spam toasts for every fill event.
-> - **Persistent Save Warnings**: If a background disk save fails, do not display a fleeting 3-second toast. Display a persistent bottom status banner with a **Retry save** button.
-> - **Safe Quit Confirmation**: If unwritten changes exist when closing the app, present an explicit confirmation dialog: **Retry Save**, **Quit Without Saving**, or **Cancel**.
+> - **Quiet background activity**: automated or periodic background work never spawns toasts.
+> - **Routine events update in place**: expected data changes refresh tables and charts silently.
+> - **Persistent save warnings**: a failed background save shows a persistent status banner with **Retry save**, not a short-lived toast.
+> - **Safe quit**: with unwritten changes, confirm with **Retry Save**, **Quit Without Saving**, or **Cancel**.

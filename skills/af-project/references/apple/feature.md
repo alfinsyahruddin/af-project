@@ -1,6 +1,6 @@
 # Apple Vertical Slice Feature
 
-This reference implementation demonstrates how to build a complete vertical slice through every layer of an Apple-native app: from SwiftData persistence in `Entities/`, to pure domain math in `Helpers/`, network communication in `Services/`, components in `Components/`, and reactive screens in `Pages/`.
+This reference implementation demonstrates how to build a complete vertical slice through every layer of an Apple-native app: from SwiftData persistence in `Entities/`, to pure domain math in `Helpers/`, network communication in `Services/`, components in `Components/`, and reactive screens in `Pages/`. The trade journal is only an example.
 
 ---
 
@@ -213,7 +213,7 @@ struct TradesTable: View {
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(
             RoundedRectangle(cornerRadius: 16)
-                .stroke(Color.white.opacity(0.12), lineWidth: 1)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
         )
         .onAppear { sortedTrades = trades.sorted(using: sortOrder) }
         .onChange(of: sortOrder) { _, newOrder in sortedTrades = trades.sorted(using: newOrder) }
@@ -224,15 +224,15 @@ struct TradesTable: View {
 
 ---
 
-## 5. Feature Page (`Pages/Home/HomePage.swift`)
+## 5. Feature Page (`Pages/Trades/TradesPage.swift`)
 
-The top-level screen coordinating SwiftData queries, a bottom tray, and empty states:
+A screen coordinating SwiftData queries, a bottom tray, and empty states. `TradeEntryFormTray` and `StatusBadge` are components of the feature, not shown here:
 
 ```swift
 import SwiftUI
 import SwiftData
 
-struct HomePage: View {
+struct TradesPage: View {
     @Environment(\.modelContext) private var modelContext
 
     @Query(sort: \TradeEntry.date, order: .reverse) private var trades: [TradeEntry]
@@ -276,7 +276,7 @@ struct HomePage: View {
                 TradeEntryFormTray(isPresented: $showingAddTray)
                     .padding()
                     .frame(width: 320)
-                    .glassEffect(in: .rect(cornerRadius: 20))
+                    .glassEffect(in: .rect(cornerRadius: 14))
                     .padding()
             }
         }
@@ -286,7 +286,7 @@ struct HomePage: View {
 
 ---
 
-## 6. Unit Testing with Apple Swift Testing (`Tests/TradeCalculationTests.swift`)
+## 6. Unit Testing with Swift Testing (`<AppName>Tests/Helpers/TradeCalculationTests.swift`)
 
 Modern testing using `@Suite` and `@Test`:
 

@@ -40,7 +40,7 @@ Requests flow through strictly segregated layers in one direction:
                  ▼                                   ▼
 ┌─────────────────────────────────┐ ┌─────────────────────────────────┐
 │ Database                        │ │ External Network                │
-│ └─ PostgreSQL / Redis           │ │ └─ Remote APIs & Services       │
+│ └─ PostgreSQL                   │ │ └─ Remote APIs & Services       │
 └─────────────────────────────────┘ └─────────────────────────────────┘
 ```
 
@@ -51,6 +51,7 @@ Requests flow through strictly segregated layers in one direction:
 - **`repositories/`**: Manages all SQL persistence with PostgreSQL using SQLx. Uses parameterized queries exclusively. Never embeds business validation or authorization rules.
 - **`guards/`**: Actix-web `FromRequest` extractors verifying authentication tokens and extracting claims. Resource-level ownership checks remain in the service layer.
 - **`clients/`**: Encapsulates external third-party HTTP calls behind abstract traits for unit testability and resilient retry logic.
+- **`constants/`**: Redis key prefixes and limits.
 - **`di.rs`**: Central dependency container. Instantiates database pools, clients, repositories, and services once at startup and registers them into Actix application state.
 
 ---
@@ -65,15 +66,5 @@ Requests flow through strictly segregated layers in one direction:
 | **DTO Placement** | Place all domain structs and DTOs in `entities/`. | **Never** declare DTOs inside route handlers or repositories. |
 | **Dependency Injection** | Pass shared services and pools via `web::Data<T>`. | **Never** use global mutable statics or `lazy_static` for services. |
 | **Schema Migrations** | Add new sequential files under `migrations/`. | **Never** edit or reorder migrations that have already been applied. |
-
----
-
-## 3. Sub-Rule Directory Map
-
-Follow these detailed guides to implement each layer:
-
-| Focus Area | Guide | Key Topics |
-| :--- | :--- | :--- |
-| **Foundations** | [Backend Foundations](foundations.md) | `BaseResponse`, `AppResponse`, `AppError`, `AppConfig`, `setup_db`, `di.rs`, `main.rs` |
-| **Vertical Slice** | [Vertical Slice Feature](feature.md) | Full end-to-end feature: DTO → Repo → Service → Route → Guard → Migration → Contract Test |
-| **Optional Components** | [Backend Optional Components](optional-components.md) | Argon2id hashing, `UserRole`, revocable Redis multi-session tracking, complete `Cargo.toml` |
+| **Blocking Work** | Run CPU-heavy or blocking work in `web::block`. | **Never** block an Actix worker thread. |
+| **Logging** | `log` macros with `RUST_LOG`. | **Never** use `println!`, `eprintln!`, or `dbg!`, or log secrets. |

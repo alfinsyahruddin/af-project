@@ -96,52 +96,12 @@ final class UserService: UserServiceProtocol {
 | **View Naming** | `Page`, `Sheet`, `Tray`; components named for what they are (`TradesTable`). | **Never** suffix your own views with `View`. |
 | **Precision** | `Double` for prices and fees, integers for quantities, formatted with `FormatHelpers`. | **Never** show raw floating-point numbers without `.monospacedDigit()` and formatting. |
 | **Testing** | Swift Testing. | **Never** write new `XCTest` suites. |
-| **Commit Style** | Descriptive natural language. | **Never** use `feat:`, `fix:`, `chore:` prefixes. |
 
 ---
 
 ## 6. SwiftData Persistence & Model Invariants
 
-All persistence entities must reside under `Entities/` and are `final class`. Models carry no `profileId` by default:
-
-```swift
-import Foundation
-import SwiftData
-
-@Model
-final class TradeEntry {
-    var id: UUID
-    var stockCode: String
-    var buyPrice: Double
-    var sellPrice: Double?
-    var lots: Int
-    var date: Date
-    var statusRaw: String
-
-    var status: TradeStatus {
-        get { TradeStatus(rawValue: statusRaw) ?? .open }
-        set { statusRaw = newValue.rawValue }
-    }
-
-    init(
-        id: UUID = UUID(),
-        stockCode: String,
-        buyPrice: Double,
-        sellPrice: Double? = nil,
-        lots: Int,
-        date: Date = Date(),
-        status: TradeStatus = .open
-    ) {
-        self.id = id
-        self.stockCode = stockCode.uppercased()
-        self.buyPrice = buyPrice
-        self.sellPrice = sellPrice
-        self.lots = lots
-        self.date = date
-        self.statusRaw = status.rawValue
-    }
-}
-```
+All persistence entities reside under `Entities/` and are `final class`. Models carry no `profileId` by default. Store an enum as its raw value and expose it through a computed property, as [`TradeEntry`](feature.md#1-domain-model--enum) does.
 
 ### Multi-Profile Partitioning (Opt-In)
 
@@ -171,36 +131,7 @@ let openPredicate = #Predicate<TradeEntry> { trade in
 
 ## 7. Pure Calculation Helpers
 
-Place math and metric calculations in pure Swift helpers under `Helpers/`. They must be stateless, deterministic, and easily verifiable with Swift Testing:
-
-```swift
-import Foundation
-
-enum TradeCalculationHelpers {
-    /// Computes net realized gain in currency units
-    static func netRealizedGain(
-        buyPrice: Double,
-        sellPrice: Double,
-        lots: Int,
-        buyFeeRate: Double,
-        sellFeeRate: Double,
-        multiplier: Int = 100
-    ) -> Double {
-        let shares = Double(lots * multiplier)
-        let grossBuy = buyPrice * shares
-        let grossSell = sellPrice * shares
-        let buyFee = grossBuy * buyFeeRate
-        let sellFee = grossSell * sellFeeRate
-        return (grossSell - sellFee) - (grossBuy + buyFee)
-    }
-
-    /// Computes win rate percentage (0.0 to 100.0)
-    static func winRate(winningTrades: Int, totalClosedTrades: Int) -> Double {
-        guard totalClosedTrades > 0 else { return 0.0 }
-        return (Double(winningTrades) / Double(totalClosedTrades)) * 100.0
-    }
-}
-```
+Place math and metric calculations in pure Swift helpers under `Helpers/`. They are stateless, deterministic, and verified with Swift Testing. See [`TradeCalculationHelpers`](feature.md#2-pure-calculation-helper-helperstradecalculationhelpersswift).
 
 ---
 

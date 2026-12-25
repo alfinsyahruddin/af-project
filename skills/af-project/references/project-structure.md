@@ -1,10 +1,12 @@
 # Project Structure & File Placement
 
-Maintain a clean, predictable repository directory structure where code, tests, configuration, and documentation reside in dedicated, discoverable locations.
+Repository trees and file placement. Code, tests, configuration, and documentation each have one discoverable location. What each layer may do is defined in the stack's code-patterns guide.
 
 ---
 
-## 1. Full-Stack Repository Tree
+## 1. Repository Trees
+
+### 1.1 Full-Stack (Backend & Web)
 
 The standard repository layout for a Rust/Actix API and SvelteKit web application:
 
@@ -39,9 +41,11 @@ The standard repository layout for a Rust/Actix API and SvelteKit web applicatio
 │   │   ├── app.css               # Tailwind CSS v4 design tokens and CSS variables
 │   │   ├── app.html              # Shell HTML template
 │   │   ├── lib/
-│   │   │   ├── api.ts            # Typed API client with unified response handling
+│   │   │   ├── api.ts            # Typed API transport with unified response handling
+│   │   │   ├── api/              # Domain API calls built on api.ts, one file per domain
 │   │   │   ├── constants.ts      # Shared UI constants and configuration keys
-│   │   │   ├── types.ts          # Frontend domain interfaces and type definitions
+│   │   │   ├── types.ts          # Shared types (response envelope, session)
+│   │   │   ├── types/            # Domain types, one file per domain
 │   │   │   ├── components/       # Svelte 5 UI components (shared, layout, and feature-specific)
 │   │   │   └── helpers/          # Client utilities, reactive state modules (.svelte.ts)
 │   │   └── routes/               # SvelteKit routes (+layout.svelte, +layout.ts; +page.server.ts/+server.ts only for SSR/Hybrid)
@@ -93,7 +97,7 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 │   │   ├── src/
 │   │   │   ├── controller/    # SessionController, command dispatch, state ownership
 │   │   │   ├── projection/    # Read-only projection derivations (Arc<Projection>)
-│   │   │   ├── entities/      # Application-layer state, snapshots, leaderboard/accounts
+│   │   │   ├── entities/      # Application-layer state and snapshots
 │   │   │   ├── types/         # Commands, outcomes, AppError, SessionRepository port
 │   │   │   └── lib.rs         # Module exports
 │   │   └── tests/             # Command workflow & state progression tests (headless)
@@ -101,7 +105,7 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 │   ├── <app>-storage/         # Persistence implementation & save coordination
 │   │   ├── src/
 │   │   │   ├── repository/    # FileSessionRepository implementing app's port
-│   │   │   ├── coordinator/   # Background save coordinator (channels, 250ms debouncing)
+│   │   │   ├── save_coordinator/ # Background save coordinator (channels, debouncing)
 │   │   │   ├── lock/          # Profile file locking (.lock) preventing multi-instance write
 │   │   │   ├── schema/        # Versioned snapshot serialization & recovery backup
 │   │   │   └── lib.rs         # Storage adapter exports
@@ -109,27 +113,29 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 │   │
 │   └── <app>-desktop/         # GPUI presentation & native OS entrypoint
 │       ├── src/
-│       │   ├── views/         # GPUI views (workspace, panels, status bars, order tables)
-│       │   ├── modals/        # Modal dialogs (settings, confirmations, inspections)
+│       │   ├── views/         # GPUI views (workspace, panels, status bars, tables)
+│       │   ├── modals/        # Modal dialogs (settings, confirmations, inspection)
 │       │   ├── components/    # Reusable GPUI elements (segmented controls, charts, badges)
 │       │   ├── actions/       # GPUI actions and scoped keyboard shortcuts
 │       │   ├── theme/         # Color palettes, font definitions, and dark/light modes
 │       │   ├── assets/        # Asset loaders (fonts, icons, SVG vectors)
 │       │   ├── main.rs        # Runtime bootstrap, window creation, lock acquisition
 │       │   └── lib.rs         # View exports for in-process interaction testing
-│       ├── build.rs           # Windows resource compilation (app.rc, embedded icons)
+│       ├── build.rs           # Windows resources via winresource (icon, version info)
 │       └── tests/             # In-process GPUI interaction & modal lifecycle tests
 │
 ├── assets/                    # Static runtime assets (fonts, icons, licenses)
 ├── packaging/                 # Native OS packaging scripts and metadata
-│   ├── macos/                 # Info.plist, entitlements, archive.sh, package.sh (DMG)
-│   ├── windows/               # installer.iss (Inno Setup), app.rc, package.ps1
-│   └── linux/                 # app.desktop, Debian control file, package.sh (.deb)
+│   ├── macos/                 # Info.plist.in, entitlements.plist, archive.sh, package.sh (DMG)
+│   ├── windows/               # installer.iss (Inno Setup)
+│   └── linux/                 # <app>.desktop, package.sh (.deb, writes the control file)
 ├── docs/                      # Architectural specs, UI guide, verification procedures
 ├── run.sh                     # Run the app in debug mode
 ├── test.sh                    # Format check, Clippy, and workspace tests
 └── release.sh                 # macOS: build .app into /Users/Shared/data/af-project
 ```
+
+A module shown as a folder (`rules/`, `controller/`) may stay a single file (`rules.rs`) while it is small.
 
 ---
 
@@ -170,9 +176,12 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Third-Party API Adapter** | `backend/src/clients/` | Define an abstract trait for unit test mockability. |
 | **Database Migration Script** | `backend/migrations/` | Sequential prefix (`YYYYMMDDHHMM_name.sql`). Append-only. |
 | **HTTP Contract Test** | `backend/tests/` | Black-box HTTP tests using `actix_web::test`. |
+| **Redis Key Prefix / Global Constant** | `backend/src/constants/` | No inline key strings in services. |
 | **Reusable UI Component** | `frontend/src/lib/components/` | Svelte 5 runes only (`$props`, `$state`, `$derived`). |
 | **Client Reactive Store** | `frontend/src/lib/helpers/` | Encapsulate in `.svelte.ts` modules. |
 | **Client HTTP Transport** | `frontend/src/lib/api.ts` | Centralized typed wrapper around `fetch()` with auto-refresh deduplication. |
+| **Client Domain API Call** | `frontend/src/lib/api/<domain>.ts` | Calls `request<T>()`. |
+| **Frontend Domain Type** | `frontend/src/lib/types/<domain>.ts` | Matches the backend DTOs. |
 | **Client Navigation Route** | `frontend/src/routes/` | Page layout and view rendering. |
 | **Browser E2E Test** | `frontend/tests/e2e/` | Playwright journey test with 100% mocked API calls. |
 | **Static Server Conf (CSR/SSG)** | `frontend/nginx.conf` | Alpine Nginx config routing client paths to `index.html` (CSR) or static pages (SSG). |
@@ -185,7 +194,7 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Desktop State Projection** | `crates/<app>-app/src/projection/` | Read-only DTO shared behind `Arc<Projection>`. |
 | **Desktop Command Workflow Test** | `crates/<app>-app/tests/` | Multi-step command execution without window creation. |
 | **Desktop Storage Repository** | `crates/<app>-storage/src/` | Implements `SessionRepository` port via versioned JSON. |
-| **Desktop Atomic Save Worker** | `crates/<app>-storage/src/` | Background thread: unbounded channel, 250 ms debounce, flush on quit, `.recovery` fallback. |
+| **Desktop Atomic Save Worker** | `crates/<app>-storage/src/` | Background thread; see [Safe Persistence](desktop/code-patterns.md#5-safe-persistence--atomic-swap). |
 | **Desktop GPUI View / Panel** | `crates/<app>-desktop/src/views/` | Implements `Render` (via `gpui_kit::*`); observes the model and reads immutable projections. |
 | **Desktop Modal Dialog** | `crates/<app>-desktop/src/modals/` | Self-contained GPUI view with scoped keyboard dismissal. |
 | **Desktop Keyboard Shortcut** | `crates/<app>-desktop/src/actions/` | Declarative action bound via `cx.bind_keys`. |
@@ -197,9 +206,9 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Apple HTTP Client** | `<AppName>/Classes/HttpClient/` | `HttpClientProtocol.swift` and `URLSessionHttpClient.swift`. |
 | **Apple Infrastructure** | `<AppName>/Classes/<Name>/` | Config, GlobalState, LocalStorage, Toast, Logger, AppCommandCenter. |
 | **Apple Domain API Service** | `<AppName>/Services/` | Protocol and class consuming `HttpClientProtocol` and `ConfigProtocol`. |
-| **Apple Reusable View** | `<AppName>/Components/` | Controls, badges (`StatusBadge`), tables, view modifiers, menu commands. |
+| **Apple Reusable View** | `<AppName>/Components/` | Controls, badges (`StatusBadge`), tables, menu commands. |
 | **Apple Feature Screen** | `<AppName>/Pages/<Feature>/` | `...Page`, `...Sheet`, `...Tray`, and their `Components/`. |
-| **Apple Unit Test Suite** | `<AppName>Tests/` | Swift Testing, in `Features/`, `Services/`, `Entities/`, `Helpers/`, `Classes/`, `Mocks/`. |
+| **Apple Unit Test Suite** | `<AppName>Tests/` | Swift Testing, See [Apple test layout](apple/code-patterns.md#8-tests). |
 
 ### Feature Subfolders for Large Projects
 
@@ -220,17 +229,11 @@ Rules:
 
 ---
 
-## 3. Placement Guardrails
+## 3. Layer Rules
 
-> [!WARNING]
-> - **Respect Chosen Frontend Render Mode**: Always ask the user to choose CSR, SSR, SSG, or Hybrid before scaffolding. In **CSR** (`ssr = false`) or **SSG** (`prerender = true`), never create `+page.server.ts` or `+server.ts` files in `frontend/src/routes/`. In **SSR** or **Hybrid**, server routes are permitted and browser-only globals (`window`, `localStorage`) must be guarded.
-> - **No SQL in Services**: Services must never execute raw SQL or know about database drivers. Database calls must always go through `repositories/`.
-> - **No Business Rules in Routes**: Handlers must only deserialize parameters, call a service method, and map the result to `AppResponse<T>`.
-> - **No UI or Storage in Core**: `<app>-core` must never import GPUI, storage, clocks, random generators, or filesystem APIs.
-> - **No GPUI in Application Controller**: `<app>-app` must never import GPUI or concrete OS storage. It defines repository traits and runs headless.
-> - **No Disk I/O in Views**: `<app>-desktop` views must never read or write filesystem files synchronously. Persistence is delegated through the background save coordinator.
-> - **No Network Calls in SwiftUI Views**: External API and HTTP calls must never be placed inside SwiftUI views; always encapsulate in `Services/` using `HttpClientProtocol` from `Classes/HttpClient/`.
-> - **HTTP Transport in Classes/HttpClient/ (Apple)**: Reusable HTTP networking protocols and client engines strictly reside in `Classes/HttpClient/`. Domain API workflows reside in `Services/` and inject `HttpClientProtocol`.
-> - **All Structs in Entities, All Enums in Enums (Apple)**: Place all data models, DTOs, and request/response structs in `Entities/`. Place all domain states, options, and error enums in `Enums/`. Never declare structs or enums inline inside `Services/`, `Helpers/`, or views.
-> - **One Type Per File (Apple)**: Every Swift entity, enum, helper, service, or view must reside in its own dedicated file.
-> - **Profiles Are Opt-In (Apple)**: Do not add `profileId` to SwiftData models unless the app has multiple profiles; if it does, every profile-owned model must include it.
+Placement says where a file goes. What it may import and do is defined once per stack:
+
+- [Backend](backend/code-patterns.md#1-architectural-layers--unidirectional-data-flow)
+- [Frontend](frontend/code-patterns.md#1-architectural-layers--unidirectional-data-flow)
+- [Desktop](desktop/code-patterns.md#1-architectural-layers--responsibilities)
+- [Apple](apple/code-patterns.md#1-architectural-layers--separation-of-concerns)

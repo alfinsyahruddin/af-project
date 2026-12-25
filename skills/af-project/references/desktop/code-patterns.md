@@ -29,18 +29,20 @@ The 4-crate workspace enforces unidirectional flow and strict separation of conc
 │ <app>-storage (Persistence)        │ │ <app>-core (Domain Engine)      │
 │ ├─ Versioned JSON snapshot I/O     │ │ ├─ Deterministic business logic │
 │ ├─ Background save coordinator     │ │ ├─ Checked arithmetic & rules   │
-│ └─ Profile locking & recovery .bak │ │ └─ Pure state machines & models │
+│ └─ File locking & .recovery copy   │ │ └─ Pure state machines & models │
 └────────────────────────────────────┘ └─────────────────────────────────┘
 ```
 
 ### Layer Responsibilities Matrix
 
+The crate graph is acyclic: `desktop` → `app` → `core`, and `storage` implements the port that `app` defines. This keeps domain logic deterministic and testable without a window manager.
+
 | Crate | Permitted Dependencies | Forbidden Imports | Primary Role |
 | :--- | :--- | :--- | :--- |
-| `<app>-core` | None (pure standard library, optional mathematical crates) | GPUI, UI crates, OS clocks, filesystem, network, storage | Pure domain models, deterministic rules, state machines |
-| `<app>-app` | `<app>-core`, serde, chrono, thiserror | GPUI, raw filesystem I/O, concrete database drivers | State orchestration, command execution, projection caching |
-| `<app>-storage` | `<app>-app`, `<app>-core`, serde_json, fs | GPUI, views, UI models, network clients | Snapshot persistence, backup recovery, profile file locks |
-| `<app>-desktop` | `<app>-app`, `<app>-storage`, `<app>-core`, `gpui-kit` | Business calculation shortcuts that bypass controller | View rendering, input handling, platform chrome, modals |
+| `<app>-core` | Standard library, `serde`, `thiserror`, pure math crates | GPUI, UI crates, OS clocks, random generators, filesystem, network, storage | Pure domain models, deterministic rules, state machines |
+| `<app>-app` | `<app>-core`, serde, chrono, thiserror, crossbeam-channel | GPUI, raw filesystem I/O, concrete storage adapters | `SessionController`, command dispatch, projections, repository ports, snapshot DTOs |
+| `<app>-storage` | `<app>-app`, `<app>-core`, serde_json, thiserror, crossbeam-channel, `std::fs` | GPUI, views, UI models, network clients | Versioned JSON snapshots, background save coordinator, recovery, file locking (`.lock`) |
+| `<app>-desktop` | `<app>-app`, `<app>-storage`, `<app>-core`, `gpui-kit` | Business calculation shortcuts that bypass controller | `main.rs`, GPUI views and models, input, platform chrome, assets, packaging |
 
 ---
 
@@ -48,13 +50,11 @@ The 4-crate workspace enforces unidirectional flow and strict separation of conc
 
 | Area | Strictly Required (DO) | Invariant Violation (DON'T) |
 | :--- | :--- | :--- |
-| **Layer Isolation** | Maintain strict acyclic boundaries (`desktop -> app -> core`, `storage -> app`). | **Never** import GPUI or storage in `core`. Never import GPUI in `app`. |
 | **Error Handling** | Return typed `Result<T, DomainError/AppError/StorageError>` and propagate with `?`. | **Never** call `.unwrap()` or `.expect()` in production paths. |
 | **Thread Discipline** | Run all mutations on UI executor; run all disk I/O on background workers. | **Never** perform synchronous file or network I/O on the UI thread. |
-| **Domain Arithmetic** | Checked integer arithmetic only for business/financial units (prices, IDs, counts). | **Never** use floating-point numbers (`f32`/`f64`) for financial or critical accounting. |
+| **Domain Arithmetic** | Checked integer arithmetic only for business/financial units (money, quantities, IDs). | **Never** use floating-point numbers (`f32`/`f64`) for financial or critical accounting. |
 | **State Sharing** | Share projections with views as immutable `Arc<Projection>`. | **Never** wrap the entire state machine in a shared blocking mutex read by views. |
 | **Toolchain & Locks** | Build using `--locked`; exact pins only for `rust-toolchain.toml` and `gpui-kit`; other crates are latest stable at scaffold time, locked by `Cargo.lock`. | **Never** bump the toolchain or GPUI Kit separately; upgrade them together with `Cargo.lock`. |
-| **Commit Style** | Use descriptive natural language summaries without conventional prefixes. | **Never** use `feat:`, `fix:`, `chore:` prefixes. |
 | **Persistence Safety** | Write `.tmp` + `sync_all`, copy current to `.recovery`, atomic rename, fsync the directory; load falls back to `.recovery`. | **Never** directly overwrite an existing snapshot or delete the last known-good copy. |
 
 ---
@@ -162,25 +162,7 @@ impl Render for WorkspaceView {
 ```
 
 ### Keyboard Actions & Scoped Shortcuts
-Bind actions declaratively using GPUI actions:
-
-```rust
-use gpui_kit::{App, KeyBinding, actions};
-
-actions!(
-    workspace,
-    [SubmitOrder, CancelOrder, ToggleTheme, OpenSettings]
-);
-
-pub fn register_keybindings(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("enter", SubmitOrder, Some("OrderForm")),
-        KeyBinding::new("escape", CancelOrder, Some("OrderForm")),
-        KeyBinding::new("cmd-t", ToggleTheme, None),
-        KeyBinding::new("cmd-,", OpenSettings, None),
-    ]);
-}
-```
+Bind actions declaratively and register them at startup ([Keyboard Navigation & Shortcuts](ui.md#5-keyboard-navigation--shortcuts)).
 
 ---
 

@@ -14,6 +14,17 @@ This reference provides production-ready packaging workflows for distributing na
 
 ---
 
+### Local Scripts (`run.sh`, `test.sh`, `release.sh`)
+Copy from [`templates/desktop/`](../../templates/desktop/) into the workspace root and replace `<app>` / `<AppName>`.
+
+| Script | Does |
+| :--- | :--- |
+| `./run.sh` | Runs `<app>-desktop` in debug mode |
+| `./test.sh` | Format check, Clippy, and workspace tests |
+| `./release.sh [target]` | macOS only: builds the `.app` with `packaging/macos/archive.sh` and moves it to `/Users/Shared/data/af-project/`, replacing the previous build of the same app |
+
+---
+
 ## 2. macOS Packaging Pipeline
 
 Desktop apps on macOS require a valid `.app` bundle containing the binary, icons, `Info.plist`, and proper codesign entitlements.
@@ -23,7 +34,7 @@ Desktop apps on macOS require a valid `.app` bundle containing the binary, icons
 packaging/macos/
 ├── Info.plist.in       # Bundle identifier, version, executable name template
 ├── entitlements.plist  # Hardened runtime entitlements
-├── archive.sh          # Universal/target-specific xcarchive builder
+├── archive.sh          # Target-specific .app bundle builder
 └── package.sh          # DMG generator
 ```
 
@@ -69,23 +80,14 @@ fi
 ```
 
 ### Packaging DMG (`package.sh`)
+Uses the same variables as `archive.sh`:
+
 ```bash
 hdiutil create -volname "$APP_NAME" \
     -srcfolder "$APP_BUNDLE" \
     -ov -format UDZO \
     "dist/$APP_NAME-$VERSION-$TARGET.dmg"
 ```
-
----
-
-### Local Scripts (`run.sh`, `test.sh`, `release.sh`)
-Copy from [`templates/desktop/`](../../templates/desktop/) into the workspace root and replace `<app>` / `<AppName>`.
-
-| Script | Does |
-| :--- | :--- |
-| `./run.sh` | Runs `<app>-desktop` in debug mode |
-| `./test.sh` | Format check, Clippy, and workspace tests |
-| `./release.sh [target]` | macOS only: builds the `.app` with `packaging/macos/archive.sh` and moves it to `/Users/Shared/data/af-project/`, replacing the previous build of the same app |
 
 ---
 
@@ -107,7 +109,8 @@ fn main() {
     // Checks the *target* OS, so cross-compiling from macOS/Linux still embeds resources.
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows") {
         let mut res = winresource::WindowsResource::new();
-        res.set_icon("assets/icons/app.ico");
+        // Paths are relative to this crate; assets live at the workspace root.
+        res.set_icon("../../assets/icons/app.ico");
         res.set("ProductName", "<AppName>");
         res.set("FileDescription", "<AppName> Desktop Application");
         res.set("LegalCopyright", "Copyright (c) <year> <Owner>");
@@ -122,26 +125,26 @@ fn main() {
 ### Inno Setup Script (`packaging/windows/installer.iss`)
 ```iss
 [Setup]
-AppName=MyApp
+AppName=<AppName>
 AppVersion=0.1.0
-DefaultDirName={autopf}\MyApp
-DefaultGroupName=MyApp
-OutputBaseFilename=MyApp-0.1.0-windows-setup
+DefaultDirName={autopf}\<AppName>
+DefaultGroupName=<AppName>
+OutputBaseFilename=<AppName>-0.1.0-windows-setup
 Compression=lzma2/max
 SolidCompression=yes
 SetupIconFile=..\..\assets\icons\app.ico
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Files]
-Source: "..\..\target\release\myapp-desktop.exe"; DestDir: "{app}"; DestName: "MyApp.exe"; Flags: ignoreversion
+Source: "..\..\target\release\<app>-desktop.exe"; DestDir: "{app}"; DestName: "<AppName>.exe"; Flags: ignoreversion
 Source: "..\..\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\MyApp"; Filename: "{app}\MyApp.exe"
-Name: "{autodesktop}\MyApp"; Filename: "{app}\MyApp.exe"
+Name: "{group}\<AppName>"; Filename: "{app}\<AppName>.exe"
+Name: "{autodesktop}\<AppName>"; Filename: "{app}\<AppName>.exe"
 
 [Run]
-Filename: "{app}\MyApp.exe"; Description: "{cm:LaunchProgram,MyApp}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\<AppName>.exe"; Description: "{cm:LaunchProgram,<AppName>}"; Flags: nowait postinstall skipifsilent
 ```
 
 ---
@@ -150,16 +153,16 @@ Filename: "{app}\MyApp.exe"; Description: "{cm:LaunchProgram,MyApp}"; Flags: now
 
 Linux distribution packages standard `.deb` bundles complying with XDG Base Directory and Freedesktop standards.
 
-### Freedesktop Desktop Entry (`packaging/linux/myapp.desktop`)
+### Freedesktop Desktop Entry (`packaging/linux/<app>.desktop`)
 ```ini
 [Desktop Entry]
-Name=MyApp
+Name=<AppName>
 Comment=Native Desktop Application
-Exec=myapp
-Icon=myapp
+Exec=<app>
+Icon=<app>
 Terminal=false
 Type=Application
-Categories=Utility;Finance;
+Categories=Utility;
 StartupNotify=true
 ```
 
@@ -195,7 +198,7 @@ Section: utils
 Priority: optional
 Architecture: $ARCH
 Depends: libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libwayland-client0, libvulkan1
-Maintainer: Alfin Syahruddin <alfin@example.com>
+Maintainer: <Owner> <owner@example.com>
 Description: High performance native desktop application.
 EOF
 

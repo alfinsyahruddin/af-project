@@ -1,3 +1,10 @@
+<!--
+This template shows a full-stack web project.
+Desktop, iOS and macOS projects: replace the <picture> logo with
+<img src="./resources/logo-rounded.png" alt="<Project Name> Logo" width="88" height="88" />,
+and rewrite the badges, Tech Stack, and Quick Start for that stack.
+Delete this comment.
+-->
 <div align="center">
 
 <picture>
@@ -75,4 +82,4 @@ Choose checks based on the files and behavior changed. Run focused checks for th
 
 ## License
 
-This is a private project, not an open source project. The skill source is available for viewing only. Unauthorized copying, modification, forking, redistribution, or hosting is prohibited. See the [`LICENSE`](./LICENSE) for full terms.
+This is a private project, not an open source project. The source is available for viewing only. Unauthorized copying, modification, forking, redistribution, or hosting is prohibited. See the [`LICENSE`](./LICENSE) for full terms.

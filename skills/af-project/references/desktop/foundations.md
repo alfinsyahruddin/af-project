@@ -17,29 +17,7 @@ flowchart TD
     app --> core["<app>-core: domain types, rules, deterministic engine"]
 ```
 
-### Crate Invariants & Boundaries
-
-1. **`<app>-core` (Domain & Engine)**:
-   - Contains pure business logic, mathematical rules, and state machines.
-   - **Zero external side-effects**: Strictly prohibited from importing UI frameworks, storage, OS clocks, system random generators, or filesystem APIs.
-   - Deterministic and 100% testable via pure unit and invariant contract tests.
-
-2. **`<app>-app` (Application & State Controller)**:
-   - Owns the `SessionController`, command dispatch, account/session state, and projection derivation.
-   - Defines the abstract repository ports (e.g., `SessionRepository` trait) and persistable snapshot DTOs.
-   - **Zero UI and concrete storage**: Never imports GPUI or concrete OS filesystem adapters.
-   - Testable via fast workflow tests without spawning OS windows.
-
-3. **`<app>-storage` (Persistence & File Coordination)**:
-   - Implements the application layer's repository ports.
-   - Manages versioned JSON snapshots, profile file locking (`.lock`), and background save coordination.
-   - **Zero UI callbacks**: Communicates with the application layer solely through data structures and traits. Never triggers UI re-renders or imports views.
-
-4. **`<app>-desktop` (Presentation & Packaging)**:
-   - Concrete application entrypoint (`main.rs`).
-   - Owns GPUI models, views, custom controls, keyboard actions, modals, and platform window chrome.
-   - Coordinates background workers and passes cached projections behind `Arc<T>` to views.
-   - Owns native asset embedding and OS packaging pipelines.
+What each crate owns, may import, and must never import is defined in the [layer matrix](code-patterns.md#1-architectural-layers--responsibilities).
 
 ---
 
@@ -122,7 +100,7 @@ Desktop applications enforce a strict threading architecture to prevent UI freez
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Dedicated Background Storage Worker (Non-blocking)                          │
 │                                                                             │
-│  [Save Coordinator] ──> [Serialize JSON] ──> [Atomic Swap via .tmp / .bak] │
+│  [Save Coordinator] ──> [Serialize JSON] ──> [Atomic Swap, .recovery]    │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -133,8 +111,7 @@ Desktop applications enforce a strict threading architecture to prevent UI freez
    - Never perform synchronous file reading/writing, database access, or network calls inside GPUI view render loops or action handlers.
    - Disk persistence is offloaded to a dedicated background worker thread over an **unbounded** `crossbeam-channel` (sending never blocks the UI and never drops a revision; the worker coalesces).
 3. **Debounced Persistence & Coalescing**:
-   - Consecutive rapid user actions (e.g. typing, slider dragging) coalesce saves using a debounce window (typically 250 ms) with a maximum delay (e.g. 2 s) so continuous input cannot postpone saving forever.
-   - On quit, the sender is dropped and the worker thread is joined: the newest pending snapshot is always flushed.
+   - Rapid actions coalesce into one save, and quitting flushes the newest snapshot ([Save Coordinator](code-patterns.md#4-single-state-owner--background-persistence-pattern)).
 4. **Projections Behind `Arc` Slices**:
    - Views never take mutable locks on domain models.
    - The controller produces immutable snapshot projections wrapped in `Arc<Projection>`, enabling views to read data with zero lock contention and minimal cloning.
@@ -167,10 +144,10 @@ let restored = repository.load_latest().map_err(|err| {
 
 The desktop application initializes in standard sequence:
 
-1. **Environment & Logging Initialization**: Initialize logging subscriber (e.g. `env_logger` or `tracing`) with sensible defaults for release vs debug.
+1. **Environment & Logging Initialization**: Initialize `env_logger` with sensible defaults for release vs debug.
 2. **Directory & Lock Setup**: Locate standard OS application data directories (via `dirs` crate: `~/Library/Application Support/<app>` on macOS, `%APPDATA%\<app>` on Windows, `~/.local/share/<app>` on Linux). Acquire the exclusive profile `.lock`.
 3. **Storage & Controller Wiring**: Initialize storage repository, restore the latest validated snapshot or initialize fallback default state.
-4. **GPUI Application Launch** (gpui-kit 1.x API: `gpui_kit::application()`, `gpui_kit::open_window`, `Entity`/`Context<T>`/`Window`; no `ViewContext`, `WindowContext` or `new_view`). `open_window` is asynchronous and returns a `Task`, which must be awaited or detached (dropping it cancels the window). Register `gpui_kit::assets::Assets`, or component icons render blank:
+4. **GPUI Application Launch** (gpui-kit 1.x API: `gpui_kit::application()`, `gpui_kit::open_window`, `Entity`/`Context<T>`/`Window`; no `ViewContext`, `WindowContext` or `new_view`). `open_window` is asynchronous and returns a `Task`, which must be awaited or detached (dropping it cancels the window). Register `gpui_kit::assets::Assets`, or component icons render blank. The example keeps its modules flat; place them per [Project Structure](../project-structure.md#12-desktop-application-workspace-tree):
 
 ```rust
 mod app_model;

@@ -18,16 +18,7 @@ Every project maintains dedicated templates for host development and container e
 | `frontend/.env.example` | `frontend/.env` | SvelteKit Vite dev server running on the host |
 | `frontend/.env.docker.example` | `frontend/.env.docker` | Frontend image build arguments and browser client values |
 
-### Root `.gitignore` Protection
-Enforce strict exclusion of environment files while explicitly preserving template examples:
-
-```gitignore
-# Exclude local environment files containing credentials
-.env
-.env.*
-!.env.example
-!.env.docker.example
-```
+The root `.gitignore` excludes `.env` and `.env.*` and keeps the two `*.example` templates ([Setup](setup-project.md#phase-1-repository-root--manifests)).
 
 ---
 
@@ -39,13 +30,22 @@ Enforce strict exclusion of environment files while explicitly preserving templa
 | `PORT` | `8000` | `8000` | Standard HTTP listening port |
 | `DATABASE_URL` | `postgres://...127.0.0.1:5432/app` | `postgres://...postgres:5432/app` | Container resolves service name `postgres` via Docker internal DNS |
 | `REDIS_URL` | `redis://127.0.0.1:6379` | `redis://...redis:6379` | Container resolves service name `redis` via Docker internal DNS |
-| `PUBLIC_API_BASE_URL` | `http://127.0.0.1:8000` | `http://127.0.0.1:8000` | **Browser must reach host machine**, not internal Docker network |
+| `APP_NAME` | required | required | Used in startup logs |
+| `JWT_SECRET` | required secret | required secret | Signs tokens |
+| `ACCESS_TOKEN_EXPIRATION_SECONDS` | e.g. `900` | e.g. `900` | Access token lifetime |
+| `REFRESH_TOKEN_EXPIRATION_SECONDS` | e.g. `604800` | e.g. `604800` | Refresh token and session lifetime |
+| `CORS_ALLOWED_ORIGIN` | `http://localhost:3000` | `http://localhost:3000` | Comma-separated browser origins |
+| `RUST_LOG` | `info` | `info` | Log level |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | n/a | required | Read by the Compose `postgres` service; must match `DATABASE_URL` |
+| `REDIS_PASSWORD` | n/a | required | Read by the Compose `redis` service; must match `REDIS_URL` |
+
+`PUBLIC_API_BASE_URL` lives in `frontend/.env` and `frontend/.env.docker`, and is `http://127.0.0.1:8000` in both: the **browser must reach the host machine**, not the internal Docker network. The JWT and Redis rows apply only with [auth components](backend/optional-components.md).
 
 ### Frontend Public Environment Variables
 > [!IMPORTANT]
 > Variables prefixed with `PUBLIC_` are bundled directly into client JavaScript code. Never place secret API keys, private database passwords, or JWT secrets in `PUBLIC_` variables.
 
-See the authoritative [`vite.config.ts`](../templates/frontend/vite.config.ts). It explicitly exposes only `VITE_` and `PUBLIC_` variables to client code; never place secrets in `PUBLIC_` values.
+[`vite.config.ts`](../templates/frontend/vite.config.ts) exposes only `VITE_` and `PUBLIC_` variables to client code.
 
 ---
 
@@ -68,6 +68,4 @@ For **CSR** and **SSG**, the [`frontend Dockerfile`](../templates/frontend/Docke
 ### Frontend Nginx Configuration (`frontend/nginx.conf`, CSR/SSG only)
 The [`nginx.conf`](../templates/frontend/nginx.conf) provides the SPA fallback (for CSR), caches content-hashed `/_app/immutable/` files for a year, and serves `index.html` with `Cache-Control: no-cache` so deploys are picked up immediately.
 
-### SvelteKit 3 Adapter (`frontend/vite.config.ts`)
-
-Configure the adapter matching the user-chosen rendering mode through the `sveltekit()` plugin in [`vite.config.ts`](../templates/frontend/vite.config.ts) (`@sveltejs/adapter-static` with `fallback: 'index.html'` for CSR, `@sveltejs/adapter-static` for SSG, or `@sveltejs/adapter-node` for SSR/Hybrid). SvelteKit 3 reads this project configuration from the Vite plugin instead of `svelte.config.js`.
+The adapter and runner stage follow the [rendering mode](frontend/foundations.md#configuration-per-mode).

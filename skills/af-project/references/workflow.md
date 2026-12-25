@@ -1,6 +1,6 @@
 # Workflow & Verification Standards
 
-Follow these verification procedures, commands, and contributor workflows to ensure code quality, test reliability, and smooth task handoff.
+Verification commands, Git rules, and handoff standards for every af-project platform.
 
 ---
 
@@ -31,13 +31,13 @@ Execute from `frontend/`:
 # 1. Svelte & TypeScript type check (TypeScript 7; needs Node.js 20.16+ on PATH, also in CI)
 bun run check
 
-# 2. ESLint code quality check
+# 2. ESLint and Prettier checks
 bun run lint
 
 # 3. Unit and component tests (always run via bun run test:unit, never plain bun test)
 bun run test:unit
 
-# 4. Code formatting check
+# 4. Code formatting check only (already part of lint)
 bun run format:check
 
 # 5. Playwright E2E browser tests (with dev server only)
@@ -45,7 +45,7 @@ bun run test:e2e
 ```
 
 ### Desktop Quality Gates (Cross-Platform GPUI)
-Execute from the desktop workspace repository root (`./test.sh` runs all three):
+Execute from the desktop workspace root (`./test.sh` runs all three):
 
 ```sh
 # 1. Format check
@@ -58,50 +58,26 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-#### Graduated Desktop Verification Loops
-When modifying specific areas of a desktop application, run focused checks first before the full suite:
+For a change confined to one crate, run that crate first: `cargo test --locked -p <app>-core` (or `-app`, `-storage`, `-desktop`).
 
-- **Loop 1: Fast Domain & Rules Verification**
-  ```sh
-  cargo test --locked -p <app>-core
-  ```
-- **Loop 2: Application Controller & Workflow Verification**
-  ```sh
-  cargo test --locked -p <app>-app
-  ```
-- **Loop 3: Persistence & Recovery Verification**
-  ```sh
-  cargo test --locked -p <app>-storage
-  ```
-- **Loop 4: GPUI In-Process Interaction Verification**
-  ```sh
-  cargo test --locked -p <app>-desktop
-  ```
-- **Loop 5: Packaging Artifact Verification**
-  ```sh
-  # macOS bundle and archive:
-  bash packaging/macos/archive.sh
-  # Linux Debian package:
-  bash packaging/linux/package.sh
-  ```
+For a packaging change, also build the artifact ([Desktop Packaging](desktop/packaging.md)):
 
----
+```sh
+bash packaging/macos/archive.sh      # macOS .app bundle
+bash packaging/linux/package.sh      # Linux .deb
+iscc packaging/windows/installer.iss # Windows installer (on Windows)
+```
 
 ### Apple Quality Gates (iOS & macOS)
 Execute from the app folder (`app/`, `ios/`, `macos/`, or the repository root):
 
-```sh
-# macOS or shared app: tests on Mac
-./test.sh
+| Project | Run |
+| :--- | :--- |
+| macOS only | `./test.sh` |
+| iOS only | `./test.sh` (simulator; `SIMULATOR='<name>'` picks another) |
+| Shared iOS and macOS | `./test.sh`, then `DESTINATION='platform=iOS Simulator,name=iPhone 17' ./test.sh` |
 
-# Shared app: also on a simulator, so the iOS code compiles and runs
-DESTINATION='platform=iOS Simulator,name=iPhone 17' ./test.sh
-
-# iOS-only app (its test.sh already targets a simulator)
-./test.sh
-```
-
-`./run.sh` launches the app. `swift test` applies only to Swift Package Manager projects with a `Package.swift`; these apps are `.xcodeproj` projects.
+A shared app is verified only when **both** platforms build, because code inside `#if os(...)` is not compiled for the other one. `./run.sh` launches the app. `swift test` applies only to Swift Package Manager projects with a `Package.swift`; these apps are `.xcodeproj` projects.
 
 ---
 
@@ -110,16 +86,16 @@ DESTINATION='platform=iOS Simulator,name=iPhone 17' ./test.sh
 Run these commands from the repository root:
 
 ```sh
-# Start backing services (PostgreSQL & Redis) in background for host development
+# Start backing services in the background for host development (omit redis if unused)
 docker compose up postgres redis -d
 
-# Start the full containerized stack (Postgres, Redis, Backend, Frontend)
+# Start the full containerized stack
 docker compose up -d --build
 
 # View real-time container logs
 docker compose logs -f
 
-# Stop and tear down all project containers and networks
+# Stop and remove project containers and networks
 docker compose down
 ```
 
@@ -128,45 +104,44 @@ docker compose down
 ## 3. Database Migration Verification
 
 When modifying database schemas:
-1. **Append-Only Rule**: Never edit or reorder an existing migration that has already been applied. Always create a new sequential file under `backend/migrations/` (e.g., `YYYYMMDDHHMM_description.sql`).
-2. **Clean-Slate Verification**: Verify migrations apply cleanly to a completely fresh database instance without errors:
+1. **Append-only**: never edit or reorder a migration that has been applied. Add a new sequential file under `backend/migrations/` (`YYYYMMDDHHMM_description.sql`).
+2. **Clean slate**: verify migrations apply to a completely fresh database without errors:
    ```sh
    sqlx migrate run
    ```
-3. **Compile-Time Embedding**: Remember that `sqlx::migrate!()` runs at compile-time in Rust. Ensure new SQL files are present during `cargo check`, `cargo build`, and container image creation. Commit them only when a commit is authorized.
-4. **Offline Query Cache**: After changing any `sqlx::query!` macro or migration, regenerate the offline cache with `cargo sqlx prepare` (requires `DATABASE_URL` and a `sqlx-cli` matching the `sqlx` crate version) and keep `.sqlx/` with the code; the Docker build compiles with `SQLX_OFFLINE=true`.
+3. **Compile-time embedding**: `sqlx::migrate!()` runs at compile time, so new SQL files must be present during `cargo check`, `cargo build`, and image creation.
+4. **Offline query cache**: after changing any `sqlx::query!` macro or migration, regenerate the cache with `cargo sqlx prepare` (needs `DATABASE_URL` and a `sqlx-cli` matching the `sqlx` crate version) and keep `.sqlx/` with the code; the Docker build compiles with `SQLX_OFFLINE=true`.
 
 ---
 
-## 4. Pre-Handoff Review
+## 4. Git Rules
 
-Before reporting a task complete or submitting a pull request:
-
-| Gate | Check | Expected Outcome |
-| :--- | :--- | :--- |
-| **Relevant checks** | Select applicable commands from the sections above | Checks cover the changed behavior; untouched areas need not be checked |
-| **Failures** | Record command, result, and attribution evidence | Failures caused by the change are distinguished from unrelated or baseline failures |
-| **Git review** | `git status --short` and inspect the diff | Intended changes are reviewable; unrelated user changes are preserved |
-
-An uncommitted working tree is a valid handoff. Do not require a clean tree or remove unrelated changes to complete a task. Summarize which changes remain uncommitted when relevant.
+- **Branches**: always work on the current branch. Never create or switch branches unless the user explicitly asks.
+- **Commits**: commit only when the user has asked for it or has already granted applicable authorization. Message examples describe style, not permission.
+- **Pushing**: never run `git push --force`. `--force-with-lease` only when the user explicitly requests it. If a push fails because the remote diverged, explain and ask how to proceed.
+- **User changes**: never discard unrelated files or modifications in the working tree.
 
 ---
 
-## 5. Contributor Handoff Standards
+## 5. Handoff & Commits
 
-> [!NOTE]
-> **Commit Message Style (when a commit is authorized)**:
-> - Use clear, descriptive natural language summaries in title or sentence case (e.g., `Add user profile settings endpoint and validation`).
-> - **Do NOT use Conventional Commit prefixes** (never use `feat:`, `fix:`, `chore:`).
-> - **Multiline list style is intended**: When a commit spans multiple distinct parts or changes, a multiline format (a concise summary title followed by a blank line and dashed bullet details) is explicitly intended and recommended.
+Before reporting a task complete or submitting a pull request, check `git status --short` and inspect the diff. An uncommitted working tree is a valid handoff; do not require a clean tree.
 
-#### Commit Message Format Examples:
-**Single-line format:**
+Report:
+1. **Summary of changes**: what was implemented, updated, or refactored, and what remains uncommitted when relevant.
+2. **Verification statement**: the commands run and their results, including relevant failures and checks not run.
+3. **Operational limits**: known edge cases, pending credentials, or remaining out-of-scope work.
+
+### Commit Message Style
+
+- A clear natural language summary in title or sentence case.
+- **No Conventional Commit prefixes** (`feat:`, `fix:`, `chore:`).
+- For multi-part changes, add a blank line and dashed bullet details.
+
 ```text
 Add user profile settings endpoint and validation
 ```
 
-**Multiline list format (intended for multi-part changes):**
 ```text
 Add user profile settings endpoint and validation
 
@@ -175,9 +150,3 @@ Add user profile settings endpoint and validation
 - Add Svelte 5 settings component in frontend and wire with api.ts
 - Add Playwright E2E journey test covering settings update
 ```
-
-Commit message examples and formatting guidance describe style only; they do not authorize creating a commit. Commit only when the user has asked for it or has already granted applicable authorization. When finishing an implementation task:
-1. **Summary of Changes**: Detail what was implemented, updated, or refactored.
-2. **Verification Statement**: List exactly which commands ran and their results, including relevant failures or checks not run.
-3. **Operational Limits**: Note any known edge cases, pending credentials, or remaining out-of-scope work.
-4. **Preserve User Changes**: Never discard unrelated files or modifications present in the working tree.

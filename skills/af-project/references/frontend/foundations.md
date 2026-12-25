@@ -5,7 +5,7 @@ Use the starter files as the source of truth for the centralized API client, CSS
 ## Rendering mode selection
 
 > [!IMPORTANT]
-> **ALWAYS ask the user** whether they want the frontend to be **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid** before scaffolding or designing a web frontend. Do **not** assume a default silently.
+> **ALWAYS ask the user** whether they want the frontend to be **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid** before scaffolding, designing, or re-architecting a web frontend. Do **not** assume a default silently.
 > Whenever asking, you MUST:
 > 1. **Ask explicitly** which rendering mode the user wants (CSR, SSR, SSG, Hybrid, or another target if applicable).
 > 2. **Suggest the most suitable mode** for the project and explain *why* based on its purpose (SEO needs, auth model, interactivity, hosting/infra).
@@ -31,35 +31,32 @@ All network calls go through [`src/lib/api.ts`](../../templates/frontend/src/lib
 
 Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is intended for local development. Auth state and refresh policy are optional product choices; when auth is not used, remove refresh behavior together with its storage assumptions. In **SSR** or **Hybrid** mode, avoid accessing `localStorage` on the server (guard with `typeof window !== 'undefined'` or `browser` from `$app/environment`), and pass SvelteKit's `fetch` inside universal `load()` functions or move sensitive token/cookie calls into `+page.server.ts`.
 
-## App shell, rendering config, and styling
+## App shell and styling
 
-- [`templates/frontend/`](../../templates/frontend/) provides the **CSR starter baseline**: [`+layout.ts`](../../templates/frontend/src/routes/+layout.ts) sets `export const ssr = false;` and `export const prerender = false;` with `@sveltejs/adapter-static`.
-- For **SSG**, set `export const prerender = true;` in root `+layout.ts` and keep `@sveltejs/adapter-static`. Never add dynamic runtime `+server.ts` routes.
-- For **SSR** or **Hybrid**, omit global `ssr = false`, switch `vite.config.ts` to a server adapter (e.g. `@sveltejs/adapter-node`), and in **Hybrid** mode set per-route flags (such as `export const prerender = true;` on public pages and `export const ssr = false;` on `src/routes/dashboard/+layout.ts`). Guard browser-only globals (`window`, `document`, `localStorage`) with `browser` from `$app/environment` or `onMount`.
 - [`+layout.svelte`](../../templates/frontend/src/routes/+layout.svelte) imports the global stylesheet, renders the route snippet, and mounts the shared toast viewport.
 - [`app.html`](../../templates/frontend/src/app.html) is the document shell. Its inline script applies the saved (or system) theme before first paint, so there is no light flash and `ThemeToggle` matches the rendered theme. Keep app-specific metadata and shell attributes here. It links [`static/favicon.svg`](../../templates/frontend/static/favicon.svg), a placeholder for the project's icon; keep a file at the linked path, because prerendering (SSG and Hybrid) fails on a missing one.
-- [`app.css`](../../templates/frontend/src/app.css) owns Tailwind CSS v4 setup, dark-mode variant, theme tokens, semantic color variables, and global resets. Put feature styling in component utility classes or scoped styles; avoid global feature abstractions and `@layer components`.
+- [`app.css`](../../templates/frontend/src/app.css) owns Tailwind CSS v4 setup, dark-mode variant, theme tokens, semantic color variables, and global resets. Put feature styling in component utility classes or scoped styles.
 
-### Rendering Mode Configuration Examples
+## Configuration per mode
 
-- **SSG (`src/routes/+layout.ts`)**:
-  ```ts
-  export const prerender = true;
-  ```
-- **SSR or Hybrid (`vite.config.ts`)**: replace `@sveltejs/adapter-static` in [`templates/frontend/vite.config.ts`](../../templates/frontend/vite.config.ts) with a server adapter:
+[`templates/frontend/`](../../templates/frontend/) is the **CSR** baseline: [`+layout.ts`](../../templates/frontend/src/routes/+layout.ts) sets `ssr = false` and `prerender = false`, and [`vite.config.ts`](../../templates/frontend/vite.config.ts) uses `@sveltejs/adapter-static` with `fallback: 'index.html'`. SvelteKit 3 takes this configuration from the `sveltekit()` Vite plugin instead of `svelte.config.js`.
+
+| Mode | Root `+layout.ts` | Adapter | Server routes | Container runner |
+| :--- | :--- | :--- | :--- | :--- |
+| **CSR** | as shipped | `adapter-static`, `fallback: 'index.html'` | none | Nginx |
+| **SSG** | `export const prerender = true;` | `adapter-static`, no options | none | Nginx |
+| **SSR** | no `ssr = false` | `adapter-node` | allowed | Node or Bun |
+| **Hybrid** | no `ssr = false`; flags per route | `adapter-node` | allowed | Node or Bun |
+
+In **SSR** and **Hybrid**, guard browser-only globals (`window`, `document`, `localStorage`) with `browser` from `$app/environment` or `onMount`.
+
+- **Server adapter**: `bun add -d @sveltejs/adapter-node`, then in `vite.config.ts` replace the `adapter-static` import and call:
   ```ts
   import adapter from '@sveltejs/adapter-node';
   // ...
-  sveltekit({
-  	preprocess: vitePreprocess(),
-  	compilerOptions: {
-  		runes: ({ filename }) =>
-  			filename.split(/[/\\]/).includes('node_modules') ? undefined : true
-  	},
-  	adapter: adapter()
-  })
+  adapter: adapter()
   ```
-- **Hybrid per-route overrides**: keep root SSR enabled, prerender static marketing routes (`src/routes/+page.ts`), and disable SSR on client-only authenticated workspaces (`src/routes/dashboard/+layout.ts`):
+- **Hybrid per-route overrides**: prerender static marketing pages and disable SSR on client-only workspaces:
   ```ts
   // src/routes/+page.ts
   export const prerender = true;
@@ -67,7 +64,7 @@ Set `PUBLIC_API_BASE_URL` for the target environment. The template fallback is i
   // src/routes/dashboard/+layout.ts
   export const ssr = false;
   ```
-- **SSR / Hybrid `Dockerfile` runner stage**: replace the Nginx stage in [`templates/frontend/Dockerfile`](../../templates/frontend/Dockerfile) with a Node/Bun runtime serving the built app (`build/index.js`):
+- **Runner stage**: replace the Nginx stage in [`Dockerfile`](../../templates/frontend/Dockerfile) and omit `nginx.conf`:
   ```dockerfile
   FROM oven/bun:1.5.0-alpine AS runner
   WORKDIR /app

@@ -2,6 +2,8 @@
 
 This reference implementation demonstrates how to build a complete vertical slice through every crate of a native desktop application: from the deterministic domain rule in `<app>-core`, to application command orchestration in `<app>-app`, atomic persistence in `<app>-storage`, and the reactive GPUI view in `<app>-desktop`.
 
+The feature (trading fee preferences) is only an example. Each module is shown as a single file; see [Project Structure](../project-structure.md#12-desktop-application-workspace-tree) for folders.
+
 ---
 
 ## 1. Domain Model & Invariant Rule (`<app>-core/src/rules.rs`)

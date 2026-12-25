@@ -18,15 +18,12 @@ A shared app is **native multiplatform**: one target with real iOS and macOS des
 
 ---
 
-## 2. Inviolable Invariants
+## 2. Platform Invariants
 
 1. **100% Apple-native**: SwiftUI, SwiftData, Apple Charts and Apple frameworks. Use UIKit or AppKit only where SwiftUI cannot do the job. No third-party packages, webviews or cross-platform bridges.
-2. **MV architecture**: views hold state and call services. No view models, use cases, repositories, DI containers or local Swift packages ([Code Patterns](code-patterns.md#2-mv-without-dependency-injection)).
-3. **MainActor by default**, `@concurrent` for work that must leave it (section 3).
-4. **Strict placement, one type per file**: see [Code Patterns](code-patterns.md).
-5. **Local-first and private**: data stays on the device unless the user consents to sync. No telemetry or unexpected network egress.
-6. **Profiles are opt-in**: ask whether the app needs multiple profiles. Only if it does, partition profile-owned entities and queries by `profileId: UUID` and cascade-delete them with the profile.
-7. **Swift Testing only**: `import Testing`, `@Suite`, `@Test`. No new `XCTest` suites.
+2. **Local-first and private**: data stays on the device unless the user consents to sync. No telemetry or unexpected network egress.
+
+Layer, concurrency, persistence and testing rules are in [Code Patterns](code-patterns.md#5-inviolable-rules-dos--donts) and section 3.
 
 ---
 
@@ -144,10 +141,4 @@ Copy [`templates/apple/`](../../templates/apple/) and replace `<AppName>`:
 
 ## 8. Verification
 
-| Project | Run |
-| :--- | :--- |
-| macOS only | `./test.sh` |
-| iOS only | `./test.sh` (simulator; `SIMULATOR='<name>'` picks another) |
-| Shared | `./test.sh`, then `DESTINATION='platform=iOS Simulator,name=iPhone 17' ./test.sh` |
-
-A shared app is verified only when **both** platforms build: code inside `#if os(...)` is not compiled for the other one. The test host does not start the app, so tests never read saved data or call a server.
+Run the [Apple quality gates](../workflow.md#apple-quality-gates-ios--macos). The test host does not start the app, so tests never read saved data or call a server.

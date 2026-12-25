@@ -43,6 +43,4 @@ The toast store and viewport starter implementations are [`toast.svelte.ts`](../
 
 ## 4. Frontend Package Configuration
 
-Keep runtime and dependency compatibility requirements aligned with the frontend starter and the versions supported by the project environment.
-
-See the authoritative [frontend `package.json`](../../templates/frontend/package.json) for scripts, dependency versions, and the `#lib/*` import mapping. Keep version and command changes there; this reference records the compatibility decision above.
+See the authoritative [frontend `package.json`](../../templates/frontend/package.json) for scripts, dependency versions, and the `#lib/*` import mapping. Keep version and command changes there.

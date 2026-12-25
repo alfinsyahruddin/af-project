@@ -35,4 +35,3 @@ What differs on Mac. Materials, colors, typography, empty states and toasts are 
 - Presentation detents do not apply: give sheets a size with `.frame(width:height:)`.
 - Use `.formStyle(.grouped)` with Cancel and the default button bottom-right.
 - Where a page draws custom button labels on its own background, set `.buttonStyle(.plain)` so macOS does not draw a push button around them.
-- Automatically capitalize domain ticker symbols (e.g. `BBCA`, `AAPL`) on input.

@@ -9,18 +9,18 @@ Use this guide when initiating a new personal project or setting up a new reposi
 > [!IMPORTANT]
 > Never generate code files or directory scaffolding before clarifying the project contract.
 
-Define and document these 5 fundamental requirements:
+Ask about anything unclear, then define and document these 5 requirements:
 1. **Core Purpose**: One clear sentence stating the problem this software solves.
-2. **Target Platform & Frontend Rendering Mode**: Target runtime (e.g., Web + REST API, Desktop, Mobile app, CLI tool). When building a web frontend, **ALWAYS ask the user** whether they want **CSR**, **SSR**, **SSG (Prerendered)**, or **Hybrid**, **suggest the most suitable option** for their use case, and **present the pros and cons** of each mode (see [Frontend Rendering Mode Selection](frontend/foundations.md#rendering-mode-selection)) before scaffolding.
+2. **Target Platform & Frontend Rendering Mode**: Target runtime (e.g., Web + REST API, desktop, iOS or macOS app, CLI tool). For a web frontend, run [Rendering Mode Selection](frontend/foundations.md#rendering-mode-selection) with the user before scaffolding.
 3. **First Vertical Slice**: The minimal end-to-end user journey that delivers tangible value (e.g., "User loads settings, modifies notification preference, and persists to database").
 4. **Data & Integration Boundaries**: Required database models, persistent storage, third-party APIs, and external authentication providers.
 5. **Names & Identifiers**: Distinct crate names, package identifiers, and repository names.
 
 ---
 
-## 2. Ordered Bootstrap Sequence
+## 2. Backend & Web Bootstrap Sequence
 
-For standard Rust/Actix backend and SvelteKit web applications, follow this 5-phase bootstrap sequence:
+For Rust/Actix and SvelteKit applications, follow these 5 phases:
 
 ```text
 Phase 1: Root Manifests ──► Phase 2: Backend Scaffolding ──► Phase 3: Frontend Scaffolding
@@ -43,6 +43,7 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
    node_modules/
    build/
    .svelte-kit/
+   CODE-REVIEW/
    ```
 3. Create initial `README.md` and `AGENTS.md` following [Documentation Guidelines](documentation.md) (starter templates available in [`templates/README.md`](../templates/README.md) and [`templates/AGENTS.md`](../templates/AGENTS.md)).
 
@@ -61,42 +62,20 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
    - `entities/base_response.rs` and `entities/app_response.rs`
    - `entities/app_error.rs`
    - `entities/app_config.rs`
-   - `setup/setup_db.rs`
-   - `di.rs`, `http.rs`, and `main.rs`
+   - `setup/setup_db.rs` and `setup/setup_http_client.rs`
+   - `routes/mod.rs`, `di.rs`, `http.rs`, `lib.rs`, and `main.rs`
+   - For auth and sessions, or to remove them, see [Backend Optional Components](backend/optional-components.md)
 5. Create initial baseline migration in `backend/migrations/202601010001_initial_schema.sql`.
 
 ### Phase 3: Frontend Scaffolding
-1. Confirm the user's chosen frontend rendering mode (**CSR**, **SSR**, **SSG**, or **Hybrid**) after presenting the recommendation and pros/cons. Then scaffold `frontend/` with Bun:
+1. With the rendering mode confirmed, scaffold `frontend/` with Bun:
    ```sh
    bunx sv@latest create frontend --template minimal --types ts \
      --add prettier eslint vitest="usages:unit" playwright="demo:no" --install bun
    ```
    Keep the generated `.gitignore` and `.prettierignore` (ESLint and Prettier read them), then copy the starter configuration from [`templates/frontend/`](../templates/frontend/) over the generated files (adapting the adapter, `+layout.ts`, and `Dockerfile` if SSR, SSG, or Hybrid was chosen) and run `bun install`. Bump every dependency in `package.json` to its latest stable version first (`bun outdated`), keeping both TypeScript aliases (see [TypeScript 7 alongside the TypeScript 6 API](frontend/foundations.md#typescript-7-alongside-the-typescript-6-api)). Append `/playwright-report` to `frontend/.gitignore`, or `bun run lint` fails after an E2E run.
-2. Configure the chosen rendering mode:
-   - **CSR (Single-Page Application)**:
-     - In `frontend/src/routes/+layout.ts`:
-       ```ts
-       export const ssr = false;
-       export const prerender = false;
-       ```
-     - Install `@sveltejs/adapter-static@^4` (`bun add --cwd frontend -d @sveltejs/adapter-static@^4`) and configure `adapter({ fallback: 'index.html' })` and Tailwind in `frontend/vite.config.ts` (starter configuration in [`templates/frontend/vite.config.ts`](../templates/frontend/vite.config.ts)).
-   - **SSG (Prerendered Static Site)**:
-     - In `frontend/src/routes/+layout.ts`:
-       ```ts
-       export const prerender = true;
-       ```
-     - Install `@sveltejs/adapter-static@^4` (`bun add --cwd frontend -d @sveltejs/adapter-static@^4`) and configure `adapter()` in `frontend/vite.config.ts`.
-   - **SSR (Server-Side Rendering) or Hybrid**:
-     - Keep SSR enabled (SvelteKit default `ssr = true`). For **Hybrid**, override `export const prerender = true;` or `export const ssr = false;` only on the specific routes/layouts that need static prerendering or client-only rendering.
-     - Install a server adapter such as `@sveltejs/adapter-node` (`bun add --cwd frontend -d @sveltejs/adapter-node`) instead of `adapter-static`, configure it in `frontend/vite.config.ts`, and update `frontend/Dockerfile` to run the Node/Bun server instead of Nginx static serving.
-3. Install Tailwind CSS v4 and iconography:
-   ```sh
-   bun add --cwd frontend -d @tailwindcss/vite tailwindcss
-   bun add --cwd frontend -d unplugin-icons @iconify-json/lucide
-   ```
-   Add `@import 'tailwindcss';` and `@custom-variant dark (&:where(.dark, .dark *));` to `src/app.css`.
-4. Declare `#lib/*` subpath imports in `package.json` and extend `$app/tsconfig` in `tsconfig.json` as shown in [Frontend Foundations](frontend/foundations.md#build-and-test-configuration).
-5. Set up foundation primitives from [Frontend Foundations](frontend/foundations.md) (ready-to-copy starter files available in [`templates/frontend/`](../templates/frontend/)).
+2. Apply the chosen rendering mode ([Configuration per mode](frontend/foundations.md#configuration-per-mode)). The starter is CSR and already includes `adapter-static`, Tailwind CSS v4, and Lucide icons; only SSR and Hybrid need another adapter.
+3. Check the [build and test configuration](frontend/foundations.md#build-and-test-configuration) (`#lib/*` imports, `$app/tsconfig`).
 
 ### Phase 4: Environment & Infrastructure Configuration
 1. Create environment templates for host and Docker:
@@ -111,28 +90,17 @@ Phase 5: Baseline Verification ◄── Phase 4: Environment & Infra ◄──�
    ```
    > [!IMPORTANT]
    > Do not forget to create actual `.env` and `.env.docker` files and fill them with actual working credentials and configuration (do not leave dummy or placeholder credentials). Ensure secrets and database connection strings match your local environment so services can authenticate and run properly.
-3. Configure `docker-compose.yml` in the repository root for local backing services (PostgreSQL, optional Redis) as detailed in [Environment and Compose](environment-and-docker.md) (starter template available in [`templates/docker-compose.yml`](../templates/docker-compose.yml)).
+3. Copy [`templates/docker-compose.yml`](../templates/docker-compose.yml) to the repository root, and each `Dockerfile`, `.dockerignore` (and `nginx.conf` for static modes) from the templates, as described in [Environment and Compose](environment-and-docker.md).
 
 ### Phase 5: Baseline Verification
 > [!TIP]
 > Always verify that the empty shell compiles, lints, and starts before writing business logic.
 
-Choose checks for the platform and components scaffolded. For this standard backend-and-frontend stack, run the applicable backend and frontend baseline checks below. Do not start optional services or run checks for components that are not part of the setup. For later tasks, use the proportional verification guidance in [Workflow & Verification](workflow.md).
+Run the gates only for the components you scaffolded, and start only the services they need.
 
-1. Start only the backing services required by the scaffold (Redis is optional unless the app uses it):
-   ```sh
-   docker compose up postgres -d
-   ```
-   If Redis is configured and needed, start it with `docker compose up redis -d`.
-2. Run backend checks:
-   ```sh
-   cd backend && cargo fmt --check && cargo test && cargo clippy --all-targets --all-features --locked -- -D warnings
-   ```
-3. Run frontend checks:
-   ```sh
-   cd frontend && bun run check && bun run lint && bun run test:unit && bun run format:check
-   ```
-4. Review the changed files and working tree. An initial commit is optional and requires the user's authorization; the commit message examples in [Workflow & Verification](workflow.md) specify style, not permission to commit.
+1. Start the backing services: `docker compose up postgres -d` (add `redis` if used).
+2. Run the backend and frontend [quality gates](workflow.md#1-automated-verification-commands).
+3. Review the changed files and working tree. An initial commit needs the user's authorization.
 
 ---
 
@@ -148,7 +116,7 @@ Phase 1: Xcode & Root ──► Phase 2: Starter Files ──► Phase 3: Models
 1. Confirm the platforms with the user: iOS, macOS, or both. That picks the folder: `ios/`, `macos/`, or one `app/` ([Apple Foundations](apple/foundations.md#1-which-folder-and-guides)).
 2. Initialize the git repository and the Xcode project (one target plus a test target) with the [build settings](apple/foundations.md#4-toolchain--project-settings): minimum iOS 27 / macOS 27, Swift 6, `MainActor` default isolation and approachable concurrency on both targets.
 3. Configure `.gitignore` (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
-4. Generate the app logo and create `README.md` (with the rounded logo) and `AGENTS.md` (from [`templates/apple/AGENTS.md`](../templates/apple/AGENTS.md)) — see [App Logo & README Branding](#4-app-logo--readme-branding-apple--desktop).
+4. Generate the app logo and create `README.md` (with the rounded logo) and `AGENTS.md` (from [`templates/apple/AGENTS.md`](../templates/apple/AGENTS.md)); see [App Logo & README Branding](#5-app-logo--readme-branding-apple--desktop).
 
 ### Phase 2: Starter Files
 Copy [`templates/apple/`](../templates/apple/) as listed in [Starter Files](apple/foundations.md#6-starter-files), replace `<AppName>`, and keep the scripts executable (`chmod +x *.sh`). iOS-only apps use `templates/apple/ios/` scripts and have no `release.sh`.
@@ -158,11 +126,43 @@ Copy [`templates/apple/`](../templates/apple/) as listed in [Starter Files](appl
 2. Rename the `MainTab` cases and `HomeRoute` routes to the app's screens. `HomePage` already gives a `TabView` on iOS and a sidebar on macOS.
 
 ### Phase 4: Baseline Verification
-Run `./test.sh`. A shared app also runs it on a simulator, so both platforms compile ([Verification](apple/foundations.md#8-verification)).
+Run the [Apple quality gates](workflow.md#apple-quality-gates-ios--macos). A shared app must build for both platforms.
 
 ---
 
-## 4. App Logo & README Branding (Apple & Desktop)
+## 4. Desktop Bootstrap Sequence (GPUI)
+
+```text
+Phase 1: Root & Workspace ──► Phase 2: Crates ──► Phase 3: Scripts & Packaging ──► Phase 4: Verification
+```
+
+### Phase 1: Project Root & Workspace
+1. Confirm the target operating systems with the user.
+2. `git init`, then create `.gitignore` (`.DS_Store`, `target/`, `dist/`, `CODE-REVIEW/`).
+3. Add `rust-toolchain.toml` and the workspace `Cargo.toml` from [Toolchain & Dependency Pinning](desktop/foundations.md#2-workspace-toolchain--dependency-pinning).
+4. Generate the app logo and create `README.md` (with the rounded logo, see [App Logo & README Branding](#5-app-logo--readme-branding-apple--desktop)) and `AGENTS.md` (from [`templates/desktop/AGENTS.md`](../templates/desktop/AGENTS.md)).
+
+### Phase 2: Crates
+1. Create the four crates:
+   ```sh
+   cargo new --lib crates/<app>-core
+   cargo new --lib crates/<app>-app
+   cargo new --lib crates/<app>-storage
+   cargo new --bin crates/<app>-desktop
+   ```
+2. Wire dependencies as the [layer matrix](desktop/code-patterns.md#1-architectural-layers--responsibilities) permits, and lay out modules per [Project Structure](project-structure.md#12-desktop-application-workspace-tree).
+3. Follow the [bootstrap flow](desktop/foundations.md#5-application-bootstrap-flow-mainrs) and build the first [vertical slice](desktop/feature.md).
+
+### Phase 3: Scripts & Packaging
+1. Copy `run.sh`, `test.sh`, and `release.sh` from [`templates/desktop/`](../templates/desktop/), replace `<app>` / `<AppName>`, and `chmod +x *.sh`.
+2. Add the packaging files for the target systems ([Desktop Packaging](desktop/packaging.md)).
+
+### Phase 4: Baseline Verification
+Commit `Cargo.lock` with the workspace when authorized, then run `./test.sh`.
+
+---
+
+## 5. App Logo & README Branding (Apple & Desktop)
 
 When setting up an **Apple-native (iOS or macOS)** or **Desktop (GPUI)** project, generate an app logo following these rules:
 

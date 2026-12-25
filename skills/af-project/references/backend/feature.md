@@ -114,8 +114,8 @@ use validator::Validate;
 use crate::entities::app_error::AppError;
 use crate::entities::app_settings::{AppSettingsResponse, UpdateAppSettingsRequest};
 use crate::repositories::settings_repository::SettingsRepository;
-
-const MAINTENANCE_CACHE_KEY: &str = "app:settings:maintenance";
+// In `constants/mod.rs`: pub const MAINTENANCE_CACHE_KEY: &str = "app:settings:maintenance";
+use crate::constants::MAINTENANCE_CACHE_KEY;
 
 #[derive(Clone)]
 pub struct SettingsService {
@@ -197,7 +197,7 @@ pub async fn update_settings(
 
 ## 5. Authorization Guards (`guards/authenticated_user.rs` & `guards/require_admin.rs`)
 
-Extractors authenticate credentials, validate active Redis sessions, and enforce role requirements before route handlers execute:
+Extractors authenticate credentials, validate active Redis sessions, and enforce role requirements before route handlers execute. They build on the [optional auth components](optional-components.md):
 
 ### `guards/mod.rs`
 ```rust

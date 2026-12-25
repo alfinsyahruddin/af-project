@@ -45,23 +45,18 @@ User actions flow through strictly segregated layers in one direction:
 ```
 
 ### Layer Responsibilities
-- **`src/routes/`**: SvelteKit routes (`+layout.svelte`, `+page.svelte`, `+layout.ts`). Enforce the project's chosen rendering mode:
-  - *CSR*: `export const ssr = false;` in root `+layout.ts`; never create server routes (`+page.server.ts` or `+server.ts`).
-  - *SSG*: `export const prerender = true;` in root `+layout.ts`; no dynamic runtime server routes.
-  - *SSR / Hybrid*: `+page.server.ts`, `+layout.server.ts`, and `+server.ts` are permitted for server data loading and BFF handlers; guard browser-only APIs (`window`, `localStorage`) against server execution.
+- **`src/routes/`**: SvelteKit routes (`+layout.svelte`, `+page.svelte`, `+layout.ts`). Server routes and `ssr` / `prerender` flags follow the chosen [rendering mode](foundations.md#configuration-per-mode).
 - **`src/lib/components/`**: Reusable Svelte 5 components. Must use modern Runes exclusively (`$props`, `$state`, `$derived`, `$effect`, `onclick`). Focuses on presentation, user events, and scoped styling.
 - **`src/lib/helpers/`**: Reactive state modules encapsulated in `.svelte.ts` files, client stores, and pure client utility functions.
 - **`src/lib/api.ts`**: The single transport gateway for all HTTP calls. Handles authentication headers, 401 token refresh deduplication, and maps HTTP error statuses to typed `ApiError` instances.
-- **`src/lib/types/`**: TypeScript interfaces defining domain request/response contracts, matching backend DTO schemas.
+- **`src/lib/api/`**: Domain API calls built on `request<T>()`, one file per domain.
+- **`src/lib/types.ts` and `src/lib/types/`**: Shared and per-domain TypeScript contracts, matching backend DTO schemas.
 
 ---
 
 ## 2. Inviolable Frontend Rules: Do's & Don'ts
 
 ### Svelte 5 Runes Cheat Sheet
-
-> [!CAUTION]
-> Never generate legacy Svelte 3/4 syntax. Always use Svelte 5 Runes:
 
 | Pattern | Legacy Svelte 3/4 (FORBIDDEN) | Modern Svelte 5 Runes (MANDATORY) |
 | :--- | :--- | :--- |
@@ -77,7 +72,7 @@ User actions flow through strictly segregated layers in one direction:
 | Area | Strictly Required (DO) | Invariant Violation (DON'T) |
 | :--- | :--- | :--- |
 | **Reactivity Syntax** | Use Svelte 5 runes (`$props`, `$state`, `$derived`). | **Never** generate legacy Svelte 3/4 syntax (`export let`, `$:`, `on:click`). |
-| **Render Mode** | Ask user first (CSR, SSR, SSG, or Hybrid) with recommendation and pros/cons; enforce the chosen mode consistently. | **Never** assume a render mode without asking, mix server routes into CSR/SSG apps, or call unguarded `window`/`localStorage` during SSR. |
+| **Render Mode** | [Ask first](foundations.md#rendering-mode-selection), then enforce the chosen mode. | **Never** mix server routes into CSR/SSG apps, or call unguarded `window`/`localStorage` during SSR. |
 | **Component Styling** | Colocate utility classes in components or scoped `<style>`. | **Never** use `@layer components` or global `@apply` for feature styling. |
 | **API Transport** | Call backend endpoints via centralized `request<T>()`. | **Never** invoke raw `fetch()` directly in UI components. |
 | **E2E Testing** | Intercept 100% of network calls with Playwright mock fixtures. | **Never** allow E2E tests to egress to a live backend API. |
@@ -87,15 +82,3 @@ User actions flow through strictly segregated layers in one direction:
 ### UI Component Reference Implementation (`src/lib/components/ToastViewport.svelte`)
 
 See [`ToastViewport.svelte`](../../templates/frontend/src/lib/components/ToastViewport.svelte) for a reference implementation demonstrating reactive module state integration, keyed `{#each}` loops, enter/exit transitions (`fly`), Lucide vector iconography, and semantic theme styling.
-
----
-
-## 3. Sub-Rule Directory Map
-
-Follow these detailed guides to implement each frontend layer:
-
-| Focus Area | Guide | Key Topics |
-| :--- | :--- | :--- |
-| **Foundations** | [Frontend Foundations](foundations.md) | `api.ts`, `app.css`, `+layout.ts`, `+layout.svelte`, SvelteKit 3 `vite.config.ts`, `tsconfig.json`, `vitest.config.ts`, `nginx.conf` |
-| **Vertical Slice** | [Vertical Slice Feature](feature.md) | Full end-to-end feature: Types → API client → Reactive helper → UI component → Route → Unit test → E2E test |
-| **Optional Components** | [Frontend Optional Components](optional-components.md) | Auth state, navigation guards, `ThemeToggle.svelte`, toast system, complete `package.json` |

@@ -1,6 +1,6 @@
 # Tech Stack Defaults & Criteria
 
-These conventions define the standard defaults when building a new Rust backend or SvelteKit web frontend under the `af-project` guideline.
+Library, tool, and version choices for every af-project stack. Architecture rules live in each stack's code-patterns guide.
 
 > [!IMPORTANT]
 > **Latest stable versions, looked up at scaffold time.** When creating a project or adding a dependency, query the registry (crates.io, npm, Docker Hub, Apple release notes) for the newest **stable** release; never rely on remembered versions and never use pre-releases (`-rc`, `-beta`, `-alpha`, `next`). The starter templates were verified against the versions they declare; bump them to the current latest when scaffolding. Lockfiles (`Cargo.lock`, `bun.lock`) plus `--locked` / `--frozen-lockfile` keep builds reproducible afterwards.
@@ -44,8 +44,6 @@ These conventions define the standard defaults when building a new Rust backend 
 
 ## 3. Desktop Stack Matrix
 
-These conventions define the standard defaults when building a native desktop application under the `af-project` guideline:
-
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
 | **Language & Toolchain** | Rust (2024 edition), pinned 1.100.1 in `rust-toolchain.toml` | Core systems runtime across all target OSs | Memory safety, zero-cost abstractions, deterministic domain execution |
@@ -55,14 +53,12 @@ These conventions define the standard defaults when building a native desktop ap
 | **View State Transport** | Immutable `Arc<Projection>` slices | Passing read-only state projections to GPUI views | Zero lock contention, thread-safe, no deep clones on re-renders |
 | **Persistence & Snapshot** | Versioned JSON, atomic rename coordinator | Single local user profile and preferences persistence | Simple zero-dependency file storage; crash resilience via `.recovery` |
 | **Concurrency & I/O** | Dedicated background storage worker (unbounded channel, 250 ms debounce, 2 s max delay, flush on quit) | Serialized file persistence and background calculations | Keeps the main UI executor responsive (60+ FPS) |
-| **Arithmetic Integrity** | Checked integer math (`u32`/`u64`/`u128`) | Domain math, financial accounting, and entity IDs | Strictly eliminates IEEE-754 floating point rounding drift |
+| **Arithmetic** | Checked integer math (`u32`/`u64`/`u128`) | Domain math, money, and entity IDs | No floating-point rounding drift |
 | **Packaging & Distribution** | Native bundles: macOS (.app/DMG), Windows (Inno Setup EXE), Linux (.deb) | Platform-specific installable distribution outputs | Frictionless native installation matching platform user expectations |
 
 ---
 
 ## 4. Apple-Native Stack Matrix (iOS & macOS)
-
-These conventions define the standard defaults when building a 100% Apple-native iOS, macOS, or shared app:
 
 | Concern | Standard Default | Criteria to Add | Rationale |
 | :--- | :--- | :--- | :--- |
@@ -87,19 +83,12 @@ These conventions define the standard defaults when building a 100% Apple-native
 
 ---
 
-## 6. Architectural Guardrails: What NOT to Use
+## 6. Libraries & Tools NOT to Use
 
 > [!CAUTION]
-> Avoid introducing the following patterns or libraries:
-> - **Do NOT use ORMs (Diesel, SeaORM)**: Always use SQLx with parameterized SQL. We prioritize explicit query control, schema predictability, and compile-time verification over ORM magic.
-> - **Do NOT use Legacy Svelte Syntax**: Never generate Svelte 3/4 idioms (`export let`, `$:`, `on:click`). Always use Svelte 5 runes (`$props`, `$state`, `$derived`, `onclick`).
-> - **Do NOT use npm/yarn/pnpm**: Always use `bun` as the project package manager and script runner to maintain lockfile consistency.
-> - **Do NOT embed external calls directly in services**: Always wrap outbound third-party APIs in a `clients/` adapter behind a trait.
-> - **Do NOT use Tailwind `@layer components` for feature or page styling**: Colocate styles directly in Svelte components with utility classes or scoped `<style>` blocks. Keep global `src/app.css` strictly for design tokens, CSS variables, and base resets.
-> - **Do NOT mix GPUI forks or unpin GPUI Kit**: Always use `gpui_kit` re-exports (`gpui-kit = "=1.1.0"`). Do not track upstream Zed `main` independently or mix GPUI dependencies.
-> - **Do NOT perform disk or network I/O on the UI thread**: Desktop UI event handlers and render functions must never perform blocking filesystem or network operations. Always offload persistence to a background worker.
-> - **Do NOT use third-party UI packages or webviews in Apple apps**: iOS and macOS apps must strictly use 100% native Apple frameworks (SwiftUI, SwiftData, Charts).
-> - **Do NOT make direct network calls in SwiftUI views**: All HTTP calls must reside in `Services/` conforming to `HttpClientProtocol` and implemented via `URLSessionHttpClient`.
-> - **Do NOT use Mac Catalyst, view models, or DI containers**: Share one native multiplatform target and follow MV.
-> - **Do NOT write new tests with XCTest**: Use Apple's modern Swift Testing framework (`@Suite`, `@Test`).
-> - **Do NOT violate 4-crate boundaries**: `core` must never import UI, storage, clocks, or filesystem. `app` must never import GPUI or concrete OS storage. `storage` must never call back into UI views.
+> - **No ORMs (Diesel, SeaORM)**: use SQLx with parameterized SQL, for explicit query control and compile-time verification.
+> - **No npm, yarn, or pnpm**: `bun` is the project package manager and script runner, which keeps one lockfile.
+> - **No legacy Svelte 3/4 syntax**: Svelte 5 runes only.
+> - **No GPUI forks or unpinned GPUI Kit**: use `gpui_kit` re-exports; never track upstream Zed `main`.
+> - **No third-party packages, webviews, or Mac Catalyst in Apple apps**.
+> - **No XCTest for new Apple tests**: use Swift Testing.

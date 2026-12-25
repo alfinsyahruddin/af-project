@@ -26,7 +26,7 @@ export interface UpdateAppSettingsInput {
 
 ## 2. API Client Methods (`src/lib/api/settings.ts`)
 
-Encapsulate HTTP requests through the centralized transport in [`src/lib/api.ts`](foundations.md#api-transport):
+Domain calls go through the centralized transport in [`src/lib/api.ts`](foundations.md#api-transport):
 
 ```ts
 import { request } from '#lib/api.js';

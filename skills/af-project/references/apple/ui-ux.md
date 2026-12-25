@@ -35,7 +35,7 @@ Always apply subtle translucent borders rather than dark, solid outlines:
 ```swift
 .overlay(
     RoundedRectangle(cornerRadius: 16)
-        .stroke(Color.white.opacity(0.12), lineWidth: 1)
+        .stroke(Color.primary.opacity(0.12), lineWidth: 1)
 )
 ```
 
@@ -76,7 +76,7 @@ Text(FormatHelpers.currencySignedText(pnl))
 ```
 
 ### 3.2 Currency & Number Formatting (`FormatHelpers`)
-All numeric presentation must be processed through dedicated helpers using the target locale (e.g. `id_ID` for Indonesian Rupiah or `en_US` for USD):
+All numeric presentation goes through dedicated helpers using the product's locale. The starter uses `id_ID` (Indonesian Rupiah):
 
 - `FormatHelpers.currencyText(Double)`: e.g. `Rp1.500.000`
 - `FormatHelpers.currencySignedText(Double)`: e.g. `+Rp500.000` or `-Rp250.000`
@@ -110,5 +110,5 @@ ContentUnavailableView(
 - Report a failed request with `Toast.shared.showError(error)`; it ignores cancellation. `.toastHost()` on the root draws it, and every sheet that can fail adds its own.
 - Use an `.alert` only when the user must choose.
 
-### 4.4 Ticker and Code Input
-- Automatically capitalize domain ticker symbols (e.g. `BBCA`, `AAPL`) on input.
+### 4.4 Code Input
+- Automatically capitalize codes on input (e.g. ticker symbols such as `BBCA`).

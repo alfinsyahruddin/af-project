@@ -3,11 +3,7 @@
 This guide defines the networking architecture for Apple-native iOS and macOS apps under the `af-project` standard.
 
 > [!IMPORTANT]
-> **HTTP Library & Services Location Invariant**:
-> The foundational HTTP networking library (`HttpClientProtocol` and `URLSessionHttpClient`) **must strictly reside in `Classes/HttpClient/`**.
-> Reusable infrastructure protocols (e.g. `ConfigProtocol`) reside in `Classes/`.
-> Domain-specific API services (e.g. `OrderBookService`, `ExampleService`) **reside in `Services/`** and consume `HttpClientProtocol` and `ConfigProtocol` via dependency injection.
-> Never make ad-hoc network calls (`URLSession.shared.data(...)`) directly within SwiftUI views or helpers.
+> The transport (`HttpClientProtocol`, `URLSessionHttpClient`) **lives in `Classes/HttpClient/`**; domain API services **live in `Services/`**. Views and helpers never call `URLSession`.
 
 ---
 
@@ -26,13 +22,9 @@ flowchart LR
 ```
 
 ### Layer Rules
-1. **Library & Service Separation**: Reusable HTTP client primitives live in `Classes/HttpClient/`. Business domain endpoints and API workflows live in `Services/`.
-2. **Protocol Decoupling**: All domain services depend on `HttpClientProtocol` and `ConfigProtocol`, not concrete runtime singletons.
-3. **Strict Struct & Enum Placement**:
-   - ALL request/response structs, payloads, and DTOs reside in **`Entities/`** (e.g. `FormData.swift`, `BaseResponse.swift`, `OrderBookRequest.swift`, `OrderBookResponse.swift`).
-   - ALL enumerations reside in **`Enums/`** (e.g. `HttpMethod.swift`, `AppNetworkError.swift`).
-   - `Services/` contains only domain service protocols and service classes.
-4. **Mockability**: Unit test suites inject mock implementations of `HttpClientProtocol` without triggering live network egress.
+1. **Protocol decoupling**: domain services take `HttpClientProtocol` and `ConfigProtocol` as parameters with default values, not concrete singletons.
+2. **Placement**: request and response types go in `Entities/`, enums in `Enums/`, and only service protocols and classes in `Services/` ([Layers](code-patterns.md#1-architectural-layers--separation-of-concerns)).
+3. **Mockability**: tests inject a mock `HttpClientProtocol`, with no live network egress.
 
 ---
 
@@ -44,13 +36,12 @@ The starter files are authoritative; copy them instead of retyping code from thi
 | :--- | :--- | :--- |
 | HTTP methods | [`Enums/HttpMethod.swift`](../../templates/apple/Enums/HttpMethod.swift) | `String` raw values |
 | Network errors | [`Enums/AppNetworkError.swift`](../../templates/apple/Enums/AppNetworkError.swift) | Typed cases; `httpError` shows the envelope's `message` |
-| Response types | [`Entities/BaseResponse.swift`](../../templates/apple/Entities/BaseResponse.swift) | `nonisolated`, as are all payload types |
 | Transport contract | [`Classes/HttpClient/HttpClientProtocol.swift`](../../templates/apple/Classes/HttpClient/HttpClientProtocol.swift) | `request(...)` extension supplies defaults |
 | Production client | [`Classes/HttpClient/URLSessionHttpClient.swift`](../../templates/apple/Classes/HttpClient/URLSessionHttpClient.swift) | Token, refresh, retry, ISO-8601 dates, cancellation rethrown as `CancellationError` |
 | Shared refresh | [`Classes/HttpClient/TokenRefresher.swift`](../../templates/apple/Classes/HttpClient/TokenRefresher.swift) | One refresh at a time |
 | Logging | [`Classes/HttpClient/HttpLogger.swift`](../../templates/apple/Classes/HttpClient/HttpLogger.swift) | Method, host, path and status only |
 | Configuration | [`Classes/Config/`](../../templates/apple/Classes/Config/) | `BASE_URL` from `Info.plist` |
-| Envelope | [`Entities/BaseResponse.swift`](../../templates/apple/Entities/BaseResponse.swift) | `data`, `status`, `message?`, `timestamp`; use `BaseResponse<Nil>` when there is no data |
+| Envelope | [`Entities/BaseResponse.swift`](../../templates/apple/Entities/BaseResponse.swift) | `data`, `status`, `message?`, `timestamp`; `nonisolated`, as are all payload types; `BaseResponse<Nil>` when there is no data |
 | Multipart body | [`Entities/FormData.swift`](../../templates/apple/Entities/FormData.swift) | Per-request boundary |
 | Token refresh call | [`Services/TokenService.swift`](../../templates/apple/Services/TokenService.swift) | `POST /api/users/refresh` |
 | Domain service | [`Services/OrderBookService.swift`](../../templates/apple/Services/OrderBookService.swift) | Path segments percent-encoded |

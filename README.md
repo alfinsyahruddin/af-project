@@ -32,7 +32,7 @@ It provides strict architectural invariants, progressive setup workflows, and co
 - 🖥️ **Desktop Architecture (Cross-Platform)**: Native 4-crate Rust + GPUI application (`core`, `app`, `storage`, `desktop`) with cross-platform packaging (macOS DMG, Windows Inno Setup EXE, Linux DEB).
 - 🍎 **iOS & macOS Architecture (Apple-Native)**: 100% Apple-native SwiftUI apps for iPhone, iPad and Mac, with one multiplatform `app/` when a project has both (SwiftData, Charts, Swift 6 with `MainActor` default isolation, MV, opt-in multi-profile isolation, and protocol-driven HTTP services).
 - 🔒 **Security**: Argon2id password hashing, revocable Redis multi-device session tracking, and JWT auth.
-- 🧪 **Testing**: Rust HTTP contract tests, Vitest unit suites, Playwright E2E journeys, and modern Apple Swift Testing suites.
+- 🧪 **Testing**: Rust HTTP contract and workspace tests, Vitest unit suites, Playwright E2E journeys, and modern Apple Swift Testing suites.
 - 🐳 **Containerized**: Production-ready multi-stage Dockerfiles and healthchecked Docker Compose services.
 - 🔍 **Code Review & HTML Reports**: Standardized review checklist, ambiguity handling, language selection (English/Indonesian), and self-contained interactive HTML review artifacts.
 
@@ -42,7 +42,7 @@ It provides strict architectural invariants, progressive setup workflows, and co
 
 ### 1. Installation
 
-Make sure Node.js are installed, then run:
+Make sure Node.js is installed, then run:
 
 ```sh
 npx skills add alfinsyahruddin/af-project
@@ -53,9 +53,10 @@ npx skills add alfinsyahruddin/af-project
 ```sh
 npx skills update af-project
 ```
+
 ### 3. Remove
 
-```
+```sh
 npx skills remove af-project
 ```
 
