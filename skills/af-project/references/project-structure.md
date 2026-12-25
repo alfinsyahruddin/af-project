@@ -133,36 +133,24 @@ The standard repository layout for a native Rust + GPUI desktop application usin
 
 ---
 
-### 1.3 Apple-Native macOS Repository Tree
+### 1.3 Apple-Native Repository Tree (iOS & macOS)
 
-The standard repository layout for a 100% Apple-native macOS application (SwiftUI, SwiftData, Charts):
+A project with **both** an iOS and a macOS app has one `app/` folder with one multiplatform target. A single platform uses `ios/` or `macos/`. A repository that is only the Apple app keeps the Xcode project at its root.
 
 ```text
-<macos-project>/
-├── <AppName>.xcodeproj        # Xcode project, minimum deployment target macOS 26
-├── run.sh                     # Build Debug and launch
-├── test.sh                    # Run the test suite
-├── release.sh                 # Build Release .app into /Users/Shared/data/af-project
-├── AGENTS.md                  # Contributor entrypoint and critical invariants
-├── README.md                  # Product overview, prerequisites, and build steps
-│
-├── <AppName>/                 # Main application target
-│   ├── <AppName>App.swift     # App entrypoint & SwiftData ModelContainer setup
-│   ├── ContentPage.swift      # Root navigation (NavigationSplitView & sidebar)
-│   ├── Assets.xcassets/       # AppIcon, AccentColor, and semantic asset catalogs
-│   │
-│   ├── Entities/              # SwiftData @Model schema definitions & ALL data/DTO structs
-│   ├── Enums/                 # ALL enumerations (domain enums, HttpMethod, AppNetworkError)
-│   ├── Helpers/               # Pure calculation helpers & formatting utilities (FormatHelpers)
-│   ├── Classes/               # Reusable foundational infrastructure & client engines
-│   │   ├── HttpClient/        # HttpClientProtocol.swift, URLSessionHttpClient.swift
-│   │   └── Config/            # ConfigProtocol.swift
-│   ├── Services/              # Domain business services & API orchestrators (OrderBookService, no inline structs/enums)
-│   ├── Components/            # Reusable desktop UI controls, badges, and custom tables
-│   └── Pages/                 # Modular feature screens (<Feature>Page, Sheets, Trays, sub-Components, sub-Helpers)
-│
-└── <AppName>Tests/            # Swift Testing suite (@Suite, @Test)
+<project>/
+├── backend/  frontend/        # Only if the project has them
+├── app/                       # or ios/ or macos/
+│   ├── <AppName>.xcodeproj    # Minimum iOS 27 / macOS 27
+│   ├── <AppName>/             # Pages, Components, Services, Entities, Enums,
+│   │                          # Extensions, Helpers, Classes, Resources
+│   └── <AppName>Tests/        # Swift Testing suite
+├── docs/
+├── AGENTS.md
+└── README.md
 ```
+
+The full layout, scripts and build settings are in [Apple Foundations](apple/foundations.md#5-project-structure).
 
 ---
 
@@ -202,14 +190,16 @@ When adding new files or features, use this lookup table to determine the exact 
 | **Desktop Modal Dialog** | `crates/<app>-desktop/src/modals/` | Self-contained GPUI view with scoped keyboard dismissal. |
 | **Desktop Keyboard Shortcut** | `crates/<app>-desktop/src/actions/` | Declarative action bound via `cx.bind_keys`. |
 | **Desktop Packaging Script** | `packaging/<platform>/` | macOS `archive.sh`, Windows `installer.iss`, Linux `package.sh`. |
-| **macOS SwiftData / DTO Struct** | `<AppName>/Entities/` | `final class` or `struct` (ALL data & DTO structs belong here). |
-| **macOS Enum (Domain or Error)** | `<AppName>/Enums/` | One type per file (ALL domain states, options, error enums, methods belong here). |
-| **macOS Formatting / Math** | `<AppName>/Helpers/` | Stateless formatters (`FormatHelpers`) and calculation algorithms. |
-| **macOS HTTP Client Library** | `<AppName>/Classes/HttpClient/` | `HttpClientProtocol.swift` and `URLSessionHttpClient.swift`. |
-| **macOS Domain API Service** | `<AppName>/Services/` | Domain API services consuming `HttpClientProtocol` and `ConfigProtocol`. |
-| **macOS Reusable Control** | `<AppName>/Components/` | Desktop controls, badges (`StatusBadge`), and custom tables. |
-| **macOS Feature Screen** | `<AppName>/Pages/<Feature>/` | `...Page`, `...Sheet`, `...Tray`, subcomponents, and feature helpers. |
-| **macOS Unit Test Suite** | `<AppName>Tests/` | Modern Apple Swift Testing suite (`@Suite`, `@Test`). |
+| **Apple SwiftData / DTO Struct** | `<AppName>/Entities/` | `final class` or `struct` (ALL data & DTO structs belong here). |
+| **Apple Enum (State, Route or Error)** | `<AppName>/Enums/` | One type per file. |
+| **Apple Extension** | `<AppName>/Extensions/` | `Extension+<Type>[+<Name>].swift`. |
+| **Apple Formatting / Math** | `<AppName>/Helpers/` | Stateless formatters (`FormatHelpers`) and calculations. |
+| **Apple HTTP Client** | `<AppName>/Classes/HttpClient/` | `HttpClientProtocol.swift` and `URLSessionHttpClient.swift`. |
+| **Apple Infrastructure** | `<AppName>/Classes/<Name>/` | Config, GlobalState, LocalStorage, Toast, Logger, AppCommandCenter. |
+| **Apple Domain API Service** | `<AppName>/Services/` | Protocol and class consuming `HttpClientProtocol` and `ConfigProtocol`. |
+| **Apple Reusable View** | `<AppName>/Components/` | Controls, badges (`StatusBadge`), tables, view modifiers, menu commands. |
+| **Apple Feature Screen** | `<AppName>/Pages/<Feature>/` | `...Page`, `...Sheet`, `...Tray`, and their `Components/`. |
+| **Apple Unit Test Suite** | `<AppName>Tests/` | Swift Testing, in `Features/`, `Services/`, `Entities/`, `Helpers/`, `Classes/`, `Mocks/`. |
 
 ### Feature Subfolders for Large Projects
 
@@ -217,8 +207,8 @@ Type-based folders stay flat while they are small. When a folder grows large (as
 
 | Stack | Folder | Example subfolders |
 | :--- | :--- | :--- |
-| macOS | `Entities/`, `Enums/` | `Entities/Products/ProductEntry.swift`, `Entities/Profile/ProfileEntity.swift`, `Enums/Trades/TradeStatus.swift` |
-| macOS | `Services/`, `Pages/` | `Services/Trading/OrderBookService.swift`, `Pages/Settings/Profile/ProfileSettingsPage.swift` |
+| Apple | `Entities/`, `Enums/` | `Entities/Products/ProductEntry.swift`, `Entities/Profile/ProfileEntity.swift`, `Enums/Trades/TradeStatus.swift` |
+| Apple | `Services/`, `Pages/` | `Services/Trading/OrderBookService.swift`, `Pages/Settings/Profile/ProfileSettingsPage.swift` |
 | Backend | `src/entities/`, `src/services/` | `src/entities/products/product_dto.rs` with `src/entities/products/mod.rs` declaring the files |
 | Frontend | `src/lib/components/` | `src/lib/components/products/ProductCard.svelte`, `src/lib/components/profile/AvatarMenu.svelte` |
 
@@ -239,8 +229,8 @@ Rules:
 > - **No UI or Storage in Core**: `<app>-core` must never import GPUI, storage, clocks, random generators, or filesystem APIs.
 > - **No GPUI in Application Controller**: `<app>-app` must never import GPUI or concrete OS storage. It defines repository traits and runs headless.
 > - **No Disk I/O in Views**: `<app>-desktop` views must never read or write filesystem files synchronously. Persistence is delegated through the background save coordinator.
-> - **No Network Calls in macOS Views**: External API and HTTP calls must never be placed inside SwiftUI views; always encapsulate in `Services/` using `HttpClientProtocol` from `Classes/HttpClient/`.
-> - **HTTP Transport in Classes/HttpClient/ (macOS)**: Reusable HTTP networking protocols and client engines strictly reside in `Classes/HttpClient/`. Domain API workflows reside in `Services/` and inject `HttpClientProtocol`.
-> - **All Structs in Entities, All Enums in Enums (macOS)**: Place all data models, DTOs, and request/response structs in `Entities/`. Place all domain states, options, and error enums in `Enums/`. Never declare structs or enums inline inside `Services/`, `Helpers/`, or views.
-> - **One Type Per File (macOS)**: Every Swift entity, enum, helper, service, or view must reside in its own dedicated file.
-> - **Profiles Are Opt-In (macOS)**: Do not add `profileId` to SwiftData models unless the app has multiple profiles; if it does, every profile-owned model must include it.
+> - **No Network Calls in SwiftUI Views**: External API and HTTP calls must never be placed inside SwiftUI views; always encapsulate in `Services/` using `HttpClientProtocol` from `Classes/HttpClient/`.
+> - **HTTP Transport in Classes/HttpClient/ (Apple)**: Reusable HTTP networking protocols and client engines strictly reside in `Classes/HttpClient/`. Domain API workflows reside in `Services/` and inject `HttpClientProtocol`.
+> - **All Structs in Entities, All Enums in Enums (Apple)**: Place all data models, DTOs, and request/response structs in `Entities/`. Place all domain states, options, and error enums in `Enums/`. Never declare structs or enums inline inside `Services/`, `Helpers/`, or views.
+> - **One Type Per File (Apple)**: Every Swift entity, enum, helper, service, or view must reside in its own dedicated file.
+> - **Profiles Are Opt-In (Apple)**: Do not add `profileId` to SwiftData models unless the app has multiple profiles; if it does, every profile-owned model must include it.

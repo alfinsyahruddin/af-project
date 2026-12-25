@@ -136,64 +136,35 @@ Choose checks for the platform and components scaffolded. For this standard back
 
 ---
 
-## 3. Apple-Native macOS Bootstrap Sequence
+## 3. Apple-Native Bootstrap Sequence (iOS & macOS)
 
-When scaffolding a 100% Apple-native macOS desktop application using SwiftUI, SwiftData, and Charts:
+When scaffolding an Apple-native app with SwiftUI:
 
 ```text
-Phase 1: Xcode & Root ──► Phase 2: Directory Architecture ──► Phase 3: Services & Primitives
-                                                                     │
-Phase 5: Baseline Verification ◄── Phase 4: SwiftData Models & App ◄─┘
+Phase 1: Xcode & Root ──► Phase 2: Starter Files ──► Phase 3: Models & Navigation ──► Phase 4: Verification
 ```
 
 ### Phase 1: Project Root & Manifests
-1. Initialize the git repository and Xcode project with a minimum deployment target of macOS 26 (Tahoe) (`MACOSX_DEPLOYMENT_TARGET = 26.0`).
-2. Configure `.gitignore` for macOS/Xcode (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
-3. Generate the app logo and create `README.md` (with the rounded logo) and `AGENTS.md` detailing Apple-native invariants and natural language commit style — see [App Logo & README Branding (macOS & Desktop)](#4-app-logo--readme-branding-macos--desktop).
+1. Confirm the platforms with the user: iOS, macOS, or both. That picks the folder: `ios/`, `macos/`, or one `app/` ([Apple Foundations](apple/foundations.md#1-which-folder-and-guides)).
+2. Initialize the git repository and the Xcode project (one target plus a test target) with the [build settings](apple/foundations.md#4-toolchain--project-settings): minimum iOS 27 / macOS 27, Swift 6, `MainActor` default isolation and approachable concurrency on both targets.
+3. Configure `.gitignore` (`.DS_Store`, `DerivedData/`, `.build/`, `xcuserdata/`).
+4. Generate the app logo and create `README.md` (with the rounded logo) and `AGENTS.md` (from [`templates/apple/AGENTS.md`](../templates/apple/AGENTS.md)) — see [App Logo & README Branding](#4-app-logo--readme-branding-apple--desktop).
 
-### Phase 2: Directory Architecture
-Establish the standard layer segregation under `<AppName>/`:
-```sh
-mkdir -p <AppName>/{Entities,Enums,Helpers,Classes/{HttpClient,Config},Services,Components,Pages}
-mkdir -p <AppName>Tests
-```
+### Phase 2: Starter Files
+Copy [`templates/apple/`](../templates/apple/) as listed in [Starter Files](apple/foundations.md#6-starter-files), replace `<AppName>`, and keep the scripts executable (`chmod +x *.sh`). iOS-only apps use `templates/apple/ios/` scripts and have no `release.sh`.
 
-### Phase 3: Primitives & Formatting Setup
-1. Copy core HTTP client primitives from [`templates/macos/Classes/HttpClient/`](../templates/macos/Classes/HttpClient/) into `<AppName>/Classes/HttpClient/`:
-   - `HttpClientProtocol.swift`
-   - `URLSessionHttpClient.swift`
-2. Copy configuration protocol from [`templates/macos/Classes/Config/`](../templates/macos/Classes/Config/) into `<AppName>/Classes/Config/`:
-   - `ConfigProtocol.swift`
-3. Copy network model entities from [`templates/macos/Entities/`](../templates/macos/Entities/) into `<AppName>/Entities/`:
-   - `FormData.swift`
-   - `BaseResponse.swift`
-4. Copy network and domain enums from [`templates/macos/Enums/`](../templates/macos/Enums/) into `<AppName>/Enums/`:
-   - `HttpMethod.swift`
-   - `AppNetworkError.swift`
-5. Copy formatting utilities from [`templates/macos/Helpers/FormatHelpers.swift`](../templates/macos/Helpers/FormatHelpers.swift) into `<AppName>/Helpers/FormatHelpers.swift`.
-6. Copy `run.sh`, `test.sh`, and `release.sh` from [`templates/macos/`](../templates/macos/) into the project root, replace `<AppName>`, and keep them executable (`chmod +x *.sh`).
+### Phase 3: Models & Navigation
+1. Define SwiftData `@Model final class` models in `<AppName>/Entities/` and add `.modelContainer(for:)` to the app. Ask whether the app needs multiple profiles; add `profileId: UUID` only if it does.
+2. Rename the `MainTab` cases and `HomeRoute` routes to the app's screens. `HomePage` already gives a `TabView` on iOS and a sidebar on macOS.
 
-### Phase 4: SwiftData Schema & App Entrypoint
-1. Define SwiftData `@Model final class` models in `<AppName>/Entities/`. Ask the user whether the app needs multiple profiles; add `profileId: UUID` only if it does.
-2. Configure `<AppName>App.swift` with `.modelContainer(for: [...])`.
-3. Build root desktop navigation in `ContentPage.swift` using `NavigationSplitView`.
-
-### Phase 5: Baseline Verification
-Verify that the clean project builds and tests pass:
-```sh
-xcodebuild \
-  -project <AppName>.xcodeproj \
-  -scheme <AppName> \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  build
-```
+### Phase 4: Baseline Verification
+Run `./test.sh`. A shared app also runs it on a simulator, so both platforms compile ([Verification](apple/foundations.md#8-verification)).
 
 ---
 
-## 4. App Logo & README Branding (macOS & Desktop)
+## 4. App Logo & README Branding (Apple & Desktop)
 
-When setting up a **macOS (Apple-native)** or **Desktop (GPUI)** project, generate an app logo following these rules:
+When setting up an **Apple-native (iOS or macOS)** or **Desktop (GPUI)** project, generate an app logo following these rules:
 
 1. **Follow the Reference Style**: Use [`assets/logo-style-reference.jpg`](../assets/logo-style-reference.jpg) as the visual style reference:
    - Square `1:1` app-icon composition with generous outer padding.
@@ -203,6 +174,7 @@ When setting up a **macOS (Apple-native)** or **Desktop (GPUI)** project, genera
    - Propose a distinct icon/subject that fits the project's domain (and optionally confirm the color palette), and **confirm with the user** before generating the final logo.
 3. **Export Two Variants**:
    - **Full-bleed square icon** (no pre-baked transparent corners) for the native app bundle:
+     - *iOS*: Populate `AppIcon` in the asset catalog with the full-bleed square icon (iOS applies the mask).
      - *macOS*: Populate `AppIcon` in `<AppName>/Assets.xcassets/AppIcon.appiconset/` (macOS applies the squircle mask automatically).
      - *Desktop (GPUI)*: Save/convert into `assets/icons/` (`app.icns`, `app.ico`, `app-256.png`) per [Desktop Packaging](desktop/packaging.md).
    - **Rounded-corner `README.md` logo**: Export a squircle/rounded-corner PNG with transparent outer corners (e.g., ~22% corner radius, saved to `resources/logo-rounded.png` or `assets/logo-rounded.png`) so it renders rounded on GitHub (GitHub strips inline CSS `border-radius` attributes).

@@ -87,27 +87,21 @@ When modifying specific areas of a desktop application, run focused checks first
 
 ---
 
-### macOS Quality Gates (Apple-Native)
-Execute from the macOS project repository root (`./test.sh` runs the test suite, `./run.sh` launches the app):
+### Apple Quality Gates (iOS & macOS)
+Execute from the app folder (`app/`, `ios/`, `macos/`, or the repository root):
 
 ```sh
-# 1. Desktop App Build Gate (validates SwiftUI views, SwiftData schemas, and build settings)
-xcodebuild \
-  -project <AppName>.xcodeproj \
-  -scheme <AppName> \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  build
+# macOS or shared app: tests on Mac
+./test.sh
 
-# 2. Swift Testing Suite through the Xcode test scheme (same as ./test.sh)
-xcodebuild \
-  -project <AppName>.xcodeproj \
-  -scheme <AppName> \
-  -destination 'platform=macOS' \
-  test
+# Shared app: also on a simulator, so the iOS code compiles and runs
+DESTINATION='platform=iOS Simulator,name=iPhone 17' ./test.sh
+
+# iOS-only app (its test.sh already targets a simulator)
+./test.sh
 ```
 
-`swift test` applies only to Swift Package Manager projects that have a `Package.swift`; the standard macOS app is an `.xcodeproj`, so use `./test.sh`.
+`./run.sh` launches the app. `swift test` applies only to Swift Package Manager projects with a `Package.swift`; these apps are `.xcodeproj` projects.
 
 ---
 
